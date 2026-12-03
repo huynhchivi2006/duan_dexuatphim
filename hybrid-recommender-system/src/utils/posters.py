@@ -141,13 +141,26 @@ def _search_single_wiki_poster(title: str, year: str) -> str | None:
     return None
 
 
+BAD_URL_SUBSTRINGS = (
+    "flag_of_", "clapperboard", ".svg", "press_conference", ".webm", "lyhung",
+    "ng%c3%b4_thanh_v%c3%a2n", "do%c3%a3n_qu%e1%bb%91c", "thu_qu%e1%bb%b3nh",
+    "son_tung", "l%c3%aa_h%e1%ba%a1_anh", "miu_l%c3%aa", "l%e1%bb%87_quy%c3%aan",
+    "lan_ng%e1%bb%8dc", "haniff_closing", "zoneintrest", "official_trailer",
+)
+
+
+def _is_valid_poster_url(url: str) -> bool:
+    low = str(url or "").lower()
+    return low.startswith("http") and not any(b in low for b in BAD_URL_SUBSTRINGS)
+
+
 def get_posters_batch(movies: Iterable[Tuple[int, str, str, str]]) -> Dict[int, str]:
     """Fetch real movie poster URLs via batched Wikipedia PageImages API + persistent cache."""
     movie_list = list(movies)
     cache = _load_cache()
     tmdb_key = os.getenv("TMDB_API_KEY", "").strip()
 
-    missing = [m for m in movie_list if not cache.get(str(m[0]))]
+    missing = [m for m in movie_list if not _is_valid_poster_url(cache.get(str(m[0]), ""))]
     if missing:
         # 1. Optional TMDB key lookup
         if tmdb_key:
@@ -198,6 +211,6 @@ def get_posters_batch(movies: Iterable[Tuple[int, str, str, str]]) -> Dict[int, 
         _save_cache(cache)
 
     return {
-        int(mid): (cache[str(mid)] if cache.get(str(mid)) else make_fallback_poster_svg(title, year, genre))
+        int(mid): (cache[str(mid)] if _is_valid_poster_url(cache.get(str(mid), "")) else make_fallback_poster_svg(title, year, genre))
         for mid, title, year, genre in movie_list
     }
