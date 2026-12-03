@@ -1,0 +1,5 @@
+algorithm,eval_users,precision@10,recall@10,hit_rate@10,ndcg@10
+Content (TF-IDF),200,0.007,0.035,0.07,0.0184
+Semantic (Embeddings),200,0.0025,0.0125,0.025,0.0074
+Collaborative (SVD CF),200,0.015,0.075,0.14,0.0599
+Hybrid (CF + Semantic + Pop),200,0.0145,0.0725,0.125,0.0464

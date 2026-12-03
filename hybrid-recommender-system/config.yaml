@@ -1,0 +1,41 @@
+project:
+  name: "Intelligent Hybrid Recommender System"
+  phase: 1
+  min_python_version: "3.11"
+  random_state: 42
+
+paths:
+  raw_dir: "data/raw"
+  tmdb_dir: "data/raw/tmdb"
+  movielens_dir: "data/raw/movielens"
+  amazon_dir: "data/raw/amazon_all_beauty"
+  processed_dir: "data/processed"
+  models_dir: "models"
+  logs_dir: "logs"
+
+datasets:
+  tmdb:
+    movies_url: "https://raw.githubusercontent.com/noahjett/Movie-Goodreads-Analysis/master/tmdb_5000_movies.csv"
+    credits_url: "https://raw.githubusercontent.com/noahjett/Movie-Goodreads-Analysis/master/tmdb_5000_credits.csv"
+    movies_fallback_url: "https://raw.githubusercontent.com/rengalv/Movies-Data-Analysis-Grab-a-Popcorn/master/tmdb_5000_movies.csv"
+    credits_fallback_url: "https://raw.githubusercontent.com/andandandand/CSV-datasets/master/tmdb_5000_credits.csv"
+    movies_file: "tmdb_5000_movies.csv"
+    credits_file: "tmdb_5000_credits.csv"
+
+  movielens:
+    zip_url: "https://files.grouplens.org/datasets/movielens/ml-latest-small.zip"
+    zip_file: "ml-latest-small.zip"
+    extracted_subdir: "ml-latest-small"
+    expected_files:
+      - "movies.csv"
+      - "ratings.csv"
+      - "tags.csv"
+      - "links.csv"
+
+  amazon_all_beauty:
+    category: "All_Beauty"
+    reviews_url: "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/All_Beauty.jsonl.gz"
+    meta_url: "https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/meta_categories/meta_All_Beauty.jsonl.gz"
+    reviews_file: "All_Beauty.jsonl.gz"
+    meta_file: "meta_All_Beauty.jsonl.gz"
+    validation_sample_rows: 1000

@@ -1,0 +1,53 @@
+# Global Configuration for Intelligent Movie Recommendation System
+project:
+  name: "Intelligent Movie Recommendation System"
+  random_state: 42
+
+paths:
+  raw_movies: "data/raw/tmdb_5000_movies.csv"
+  raw_credits: "data/raw/tmdb_5000_credits.csv"
+  processed_movies: "data/processed/movies_clean.parquet"
+  processed_movies_csv: "data/processed/movies_clean.csv"
+  benchmark_queries: "data/processed/benchmark_queries.json"
+  models_dir: "models"
+  experiments_results: "experiments/results"
+  experiments_figures: "experiments/figures"
+
+data:
+  download_urls:
+    movies: "https://raw.githubusercontent.com/noahjett/Movie-Goodreads-Analysis/master/tmdb_5000_movies.csv"
+    credits: "https://raw.githubusercontent.com/noahjett/Movie-Goodreads-Analysis/master/tmdb_5000_credits.csv"
+    movies_fallback: "https://raw.githubusercontent.com/rengalv/Movies-Data-Analysis-Grab-a-Popcorn/master/tmdb_5000_movies.csv"
+    credits_fallback: "https://raw.githubusercontent.com/andandandand/CSV-datasets/master/tmdb_5000_credits.csv"
+  top_cast_n: 5
+  top_keywords_n: 10
+  min_overview_length: 10
+
+models:
+  countvectorizer:
+    max_features: 10000
+    stop_words: "english"
+    ngram_range: [1, 2]
+  tfidf:
+    max_features: 10000
+    stop_words: "english"
+    ngram_range: [1, 2]
+    sublinear_tf: true
+  svd:
+    n_components: 200
+    n_components_grid: [50, 100, 150, 200, 300, 500]
+  embeddings:
+    model_name: "all-MiniLM-L6-v2"
+    batch_size: 64
+    normalize_embeddings: true
+  kmeans:
+    n_clusters: 20
+    k_grid: [8, 12, 16, 20, 25, 30, 40]
+    n_init: 10
+    max_iter: 300
+
+evaluation:
+  default_top_k: 10
+  top_k_list: [5, 10]
+  num_benchmark_queries: 200
+  min_genre_jaccard_relevance: 0.35

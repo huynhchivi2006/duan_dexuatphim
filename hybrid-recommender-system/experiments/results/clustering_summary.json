@@ -1,0 +1,14 @@
+{
+  "movies": {
+    "n_clusters": 20,
+    "silhouette_score": 0.0336,
+    "davies_bouldin_index": 4.9247,
+    "calinski_harabasz_index": 33.55
+  },
+  "amazon_all_beauty": {
+    "n_clusters": 16,
+    "silhouette_score": 0.0669,
+    "davies_bouldin_index": 4.155,
+    "calinski_harabasz_index": 77.36
+  }
+}

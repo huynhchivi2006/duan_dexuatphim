@@ -1,0 +1,29 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Raw & Processed Datasets (large files)
+data/raw/**/*.csv
+data/raw/**/*.zip
+data/raw/**/*.jsonl
+data/raw/**/*.jsonl.gz
+data/processed/*.parquet
+data/processed/*.csv
+
+# Trained models & logs
+models/**/*
+!models/.gitkeep
+logs/*.log
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

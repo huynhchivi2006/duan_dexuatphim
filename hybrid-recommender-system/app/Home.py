@@ -1,0 +1,344 @@
+"""Home Page: Full-catalog Luxury Cinemate & Smart Shop with Pagination & Genre Recommendations."""
+
+import math
+from pathlib import Path
+import sys
+import numpy as np
+import streamlit as st
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from app.loader import load_benchmarks, load_domain_data, load_domain_models
+from app.ui import (
+    inject_cinemate_css,
+    render_cinemate_showcase,
+    render_movie_detail,
+    render_product_detail,
+    render_shop_grid,
+)
+from src.utils.auth import authenticate_user, get_user_favorites, has_permission, init_db, register_user
+
+st.set_page_config(page_title="Cinemate", page_icon="🎬", layout="wide")
+inject_cinemate_css()
+init_db()
+
+# Handle clickable CINEMATE home link (?home=1)
+if st.query_params.get("home") == "1":
+    st.session_state["selected_movie_detail"] = None
+    st.session_state["selected_product_detail"] = None
+    st.session_state["active_movie_title"] = None
+    st.session_state["movie_page"] = 1
+    st.session_state["elec_page"] = 1
+    st.session_state["nav_section"] = "Phim"
+    st.query_params.clear()
+    st.rerun()
+
+auth_user = st.session_state.get("auth_user")
+current_role = auth_user["role"] if auth_user else "guest"
+
+movies_df, _ = load_domain_data("movies")
+elec_items, _ = load_domain_data("electronics")
+movie_content, _ = load_domain_models("movies")
+elec_content, _ = load_domain_models("electronics")
+
+# Top Header: Clickable Brand | Menu (RBAC-filtered) | Search | Optional Account Popover
+top_left, top_mid, top_search, top_auth = st.columns([1.35, 1.85, 1.45, 0.95])
+with top_left:
+    st.markdown(
+        '<a href="?home=1" target="_self" style="text-decoration:none;">'
+        '<div class="brand-lockup"><div class="brand-main">CINEMATE</div>'
+        '<div class="brand-sub">Private Screening &bull; AI Concierge</div></div></a>',
+        unsafe_allow_html=True,
+    )
+with top_mid:
+    menu_options = ["Phim", "Đồ điện tử"]
+    if has_permission(current_role, "view_experiments"):
+        menu_options.append("Thực nghiệm")
+    if st.session_state.get("nav_section") not in menu_options:
+        st.session_state["nav_section"] = "Phim"
+    section = st.radio(
+        "Menu",
+        menu_options,
+        horizontal=True,
+        key="nav_section",
+        label_visibility="collapsed",
+    )
+with top_search:
+    search_q = st.text_input(
+        "Tìm kiếm",
+        placeholder="🔎 Tìm tên phim hoặc sản phẩm...",
+        label_visibility="collapsed",
+    )
+with top_auth:
+    auth_label = f"👤 {auth_user['username']}" if auth_user else "👤 Đăng nhập"
+    with st.popover(auth_label, width="stretch"):
+        if auth_user:
+            role_vn = "Quản trị viên (Admin)" if current_role == "admin" else "Thành viên (Member)"
+            st.markdown(f"**Xin chào, `{auth_user['username']}`**")
+            st.caption(f"Quyền hạn: **{role_vn}**")
+            if st.button("🚪 Đăng xuất", key="btn_logout", width="stretch"):
+                st.session_state["auth_user"] = None
+                st.session_state["fav_movies"] = []
+                st.rerun()
+        else:
+            st.caption("Xem phim tự do không cần đăng nhập. Đăng nhập để lưu danh sách yêu thích hoặc mở quyền Admin.")
+            t_in, t_reg = st.tabs(["Đăng nhập", "Đăng ký"])
+            with t_in:
+                u_in = st.text_input("Tên đăng nhập", key="login_u")
+                p_in = st.text_input("Mật khẩu", type="password", key="login_p")
+                if st.button("Đăng nhập", key="btn_login", width="stretch"):
+                    user_obj = authenticate_user(u_in, p_in)
+                    if user_obj:
+                        st.session_state["auth_user"] = user_obj
+                        st.session_state["fav_movies"] = get_user_favorites(user_obj["username"])
+                        st.rerun()
+                    else:
+                        st.error("Sai tên đăng nhập hoặc mật khẩu.")
+                st.caption("Demo: `member / member123` hoặc `admin / admin123`")
+            with t_reg:
+                u_reg = st.text_input("Tên đăng nhập mới", key="reg_u")
+                p_reg = st.text_input("Mật khẩu mới", type="password", key="reg_p")
+                if st.button("Tạo tài khoản", key="btn_reg", width="stretch"):
+                    ok, msg = register_user(u_reg, p_reg, role="member")
+                    if ok:
+                        st.success(msg + " Hãy chuyển sang tab Đăng nhập.")
+                    else:
+                        st.error(msg)
+
+
+def _get_current_page(total_items: int, page_size: int, state_key: str) -> tuple[int, int]:
+    """Clamp and return (current_page, total_pages) before slicing."""
+    total_pages = max(1, math.ceil(total_items / page_size))
+    if state_key not in st.session_state:
+        st.session_state[state_key] = 1
+    st.session_state[state_key] = max(1, min(total_pages, int(st.session_state[state_key])))
+    return st.session_state[state_key], total_pages
+
+
+def _render_pagination(total_items: int, page_size: int, state_key: str, label: str = "mục") -> None:
+    """Render clean pagination controls at the bottom of the grid."""
+    cur, total_pages = _get_current_page(total_items, page_size, state_key)
+    jump_key = f"{state_key}_jump"
+    st.session_state[jump_key] = cur
+
+    def _prev() -> None:
+        st.session_state[state_key] = max(1, cur - 1)
+
+    def _next() -> None:
+        st.session_state[state_key] = min(total_pages, cur + 1)
+
+    def _jump() -> None:
+        st.session_state[state_key] = max(1, min(total_pages, int(st.session_state[jump_key])))
+
+    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+    p_prev, p_info, p_jump, p_next = st.columns([1, 2.2, 1.2, 1])
+    with p_prev:
+        st.button("⬅️ Trang trước", key=f"{state_key}_prev", disabled=(cur <= 1), on_click=_prev, width="stretch")
+    with p_info:
+        st.markdown(
+            f"<div style='text-align:center; padding-top:6px; color:#d1d5db; font-size:0.88rem;'>"
+            f"Trang <strong style='color:#f5d061;'>{cur}</strong> / {total_pages} "
+            f"<span style='opacity:0.75;'>({total_items:,} {label})</span></div>",
+            unsafe_allow_html=True,
+        )
+    with p_jump:
+        st.number_input(
+            "Đến trang",
+            min_value=1,
+            max_value=total_pages,
+            step=1,
+            key=jump_key,
+            on_change=_jump,
+            label_visibility="collapsed",
+        )
+    with p_next:
+        st.button("Trang sau ➡️", key=f"{state_key}_next", disabled=(cur >= total_pages), on_click=_next, width="stretch")
+
+
+if section == "Phim":
+    with st.sidebar:
+        st.markdown("### 🎬 Cinemate")
+        all_genres = sorted({g for gl in movies_df["genres_list"] for g in gl})
+        sel_genre = st.selectbox("Thể loại", ["Tất cả"] + all_genres)
+        rec_mode = st.radio(
+            "Gợi ý",
+            ["Tất cả", "Theo phim vừa xem", "Theo phim yêu thích"],
+        )
+        sort_by = st.selectbox("Sắp xếp", ["Phổ biến", "Điểm cao", "Mới nhất"])
+
+    # Reset page to 1 when filter/search/sort changes
+    filter_sig = f"{sel_genre}|{search_q.strip()}|{sort_by}|{rec_mode}"
+    if st.session_state.get("last_movie_filter_sig") != filter_sig:
+        st.session_state["last_movie_filter_sig"] = filter_sig
+        st.session_state["movie_page"] = 1
+
+    def _on_pick_movie(title: str) -> None:
+        st.session_state["selected_movie_detail"] = title
+        st.session_state["active_movie_title"] = title
+
+    def _on_back_to_list() -> None:
+        st.session_state["selected_movie_detail"] = None
+
+    detail_title = st.session_state.get("selected_movie_detail")
+    if detail_title and detail_title in movie_content.items_df["title"].values:
+        detail_idx = int(movie_content.items_df[movie_content.items_df["title"] == detail_title].index[0])
+        render_movie_detail(movies_df.iloc[detail_idx], on_back=_on_back_to_list)
+        st.divider()
+        st.markdown(f"#### ✨ Phim tương tự **{detail_title}**")
+        rec_idx, _ = movie_content.recommend_similar(detail_idx, method="Sentence Embeddings", top_k=4)
+        render_cinemate_showcase(movies_df.iloc[rec_idx], key_prefix="cine_detail_sub", featured_first_row=False, on_select_movie=_on_pick_movie)
+    else:
+        filtered = movies_df.copy()
+        if search_q.strip():
+            filtered = filtered[filtered["title"].str.contains(search_q.strip(), case=False, na=False)]
+        if sel_genre != "Tất cả":
+            filtered = filtered[filtered["genres_list"].apply(lambda gl: sel_genre in gl)]
+
+        if sort_by == "Phổ biến":
+            filtered = filtered.sort_values("vote_count", ascending=False)
+        elif sort_by == "Điểm cao":
+            filtered = filtered[filtered["vote_count"] >= 50].sort_values("vote_average", ascending=False)
+        else:
+            filtered = filtered.sort_values("release_year", ascending=False)
+
+        active_title = st.session_state.get("active_movie_title")
+        favs = st.session_state.get("fav_movies", [])
+
+        if rec_mode == "Theo phim vừa xem" and active_title:
+            st.markdown(f"#### ✨ Gợi ý theo phim vừa xem: **{active_title}**")
+            idx = movie_content.items_df[movie_content.items_df["title"] == active_title].index[0]
+            rec_idx, _ = movie_content.recommend_similar(int(idx), method="Sentence Embeddings", top_k=11)
+            render_cinemate_showcase(movies_df.iloc[rec_idx], key_prefix="cine_last", featured_first_row=True, on_select_movie=_on_pick_movie)
+
+        elif rec_mode == "Theo phim yêu thích" and favs:
+            st.markdown("#### ❤️ Gợi ý theo phim yêu thích")
+            liked_idx = [movie_content.items_df[movie_content.items_df["title"] == t].index[0] for t in favs if t in movie_content.items_df["title"].values]
+            sims = movie_content.similarity_vector_for_profile(liked_idx, method="Sentence Embeddings")
+            sims[liked_idx] = -1.0
+            top_idx = sims.argsort()[::-1][:11]
+            render_cinemate_showcase(movies_df.iloc[top_idx], key_prefix="cine_fav", featured_first_row=True, on_select_movie=_on_pick_movie)
+
+        else:
+            if sel_genre != "Tất cả" and len(filtered) > 0:
+                genre_indices = [movie_content.id_to_idx[int(mid)] for mid in filtered["movie_id"].head(50) if int(mid) in movie_content.id_to_idx]
+                if genre_indices:
+                    sims = movie_content.similarity_vector_for_profile(genre_indices[:15], method="Sentence Embeddings")
+                    valid_mask = np.isin(movies_df["movie_id"].to_numpy(), filtered["movie_id"].to_numpy())
+                    quality = (movies_df["vote_average"].to_numpy() / 10.0) * np.log1p(movies_df["vote_count"].to_numpy()) / 10.0
+                    genre_score = np.where(valid_mask, 0.55 * sims + 0.45 * quality, -np.inf)
+                    rec_genre_idx = genre_score.argsort()[::-1][:4]
+                    st.markdown(f"#### ✨ Đề xuất nổi bật cho thể loại **{sel_genre}**")
+                    render_cinemate_showcase(movies_df.iloc[rec_genre_idx], key_prefix="cine_genre_rec", featured_first_row=False, on_select_movie=_on_pick_movie)
+                    st.divider()
+
+            page_size = 9
+            cur_page, _ = _get_current_page(len(filtered), page_size=page_size, state_key="movie_page")
+            start_i = (cur_page - 1) * page_size
+            page_df = filtered.iloc[start_i : start_i + page_size]
+
+            render_cinemate_showcase(page_df, key_prefix=f"cine_p{cur_page}", featured_first_row=True, on_select_movie=_on_pick_movie)
+            _render_pagination(len(filtered), page_size=page_size, state_key="movie_page", label="phim")
+
+elif section == "Đồ điện tử":
+    PROD_CAT_KEYWORDS = {
+        "Tất cả": "",
+        "🎧 Tai nghe & Âm thanh": "headphone|earbud|speaker|audio|bluetooth|soundbar",
+        "🖱️ Chuột & Bàn phím": "mouse|keyboard|pad|usb|hub",
+        "📷 Máy ảnh & Quay phim": "camera|lens|tripod|instax|gopro|video",
+        "🔌 Cáp & Sạc": "cable|hdmi|charger|adapter|power bank|battery",
+        "💻 Phụ kiện Laptop & Tablet": "case|cover|macbook|ipad|stand|sleeve",
+    }
+    with st.sidebar:
+        st.markdown("### 🛍️ Smart Shop")
+        sel_pcat = st.selectbox("Danh mục thiết bị", list(PROD_CAT_KEYWORDS.keys()))
+        psort = st.selectbox("Sắp xếp", ["Phổ biến (Nhiều đánh giá)", "Đánh giá cao (★)"])
+        fav_p = st.session_state.get("fav_products", [])
+        if fav_p:
+            st.caption(f"❤️ Đã lưu: **{len(fav_p)}** sản phẩm")
+
+    def _on_pick_item(iid: str) -> None:
+        st.session_state["selected_product_detail"] = iid
+        st.session_state["active_elec_item"] = iid
+
+    def _on_back_shop() -> None:
+        st.session_state["selected_product_detail"] = None
+
+    detail_iid = st.session_state.get("selected_product_detail")
+    if detail_iid and detail_iid in elec_content.id_to_idx:
+        d_idx = elec_content.id_to_idx[detail_iid]
+        render_product_detail(elec_items.iloc[d_idx], on_back=_on_back_shop)
+        st.divider()
+        st.markdown("#### ✨ You may also like (Sản phẩm tương tự)")
+        rec_idx, rec_scores = elec_content.recommend_similar(d_idx, method="Sentence Embeddings", top_k=6)
+        render_shop_grid(elec_items.iloc[rec_idx], scores=rec_scores.tolist(), cols_per_row=3, key_prefix="shop_det_yml", on_select_item=_on_pick_item)
+    else:
+        filtered_p = elec_items.copy()
+        if search_q.strip():
+            filtered_p = filtered_p[filtered_p["title"].str.contains(search_q.strip(), case=False, na=False)]
+        kw_pat = PROD_CAT_KEYWORDS[sel_pcat]
+        if kw_pat:
+            filtered_p = filtered_p[filtered_p["title"].str.contains(kw_pat, case=False, na=False)]
+
+        if psort.startswith("Đánh giá cao"):
+            filtered_p = filtered_p[filtered_p["rating_number"] >= 20].sort_values(["average_rating", "rating_number"], ascending=False)
+        else:
+            filtered_p = filtered_p.sort_values("rating_number", ascending=False)
+
+        p_sig = f"elec|{search_q.strip()}|{sel_pcat}|{psort}"
+        if st.session_state.get("last_elec_sig") != p_sig:
+            st.session_state["last_elec_sig"] = p_sig
+            st.session_state["elec_page"] = 1
+
+        if sel_pcat != "Tất cả" and len(filtered_p) > 0:
+            top_seed = elec_content.id_to_idx[str(filtered_p.iloc[0]["item_id"])]
+            rec_cat_idx, rec_cat_scores = elec_content.recommend_similar(top_seed, method="Sentence Embeddings", top_k=3)
+            st.markdown(f"#### ✨ Gợi ý nổi bật cho **{sel_pcat}**")
+            render_shop_grid(elec_items.iloc[rec_cat_idx], scores=rec_cat_scores.tolist(), cols_per_row=3, key_prefix="shop_cat_rec", on_select_item=_on_pick_item)
+            st.divider()
+
+        cur_epage, _ = _get_current_page(len(filtered_p), page_size=9, state_key="elec_page")
+        e_start = (cur_epage - 1) * 9
+        page_elec = filtered_p.iloc[e_start : e_start + 9]
+
+        render_shop_grid(page_elec, cols_per_row=3, key_prefix=f"shop_p{cur_epage}", on_select_item=_on_pick_item)
+        _render_pagination(len(filtered_p), page_size=9, state_key="elec_page", label="sản phẩm")
+
+else:
+    import pandas as pd
+    import plotly.express as px
+
+    st.markdown("### 📊 Kết quả thực nghiệm & Phân cụm K-Means")
+    bdata = load_benchmarks()
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("#### 🎬 Movies (TMDB 5000 + MovieLens)")
+        if "movies" in bdata:
+            df_m = bdata["movies"]
+            st.dataframe(df_m, width="stretch")
+            melted_m = df_m.melt(id_vars=["algorithm"], value_vars=["precision@10", "recall@10", "hit_rate@10", "ndcg@10"], var_name="Metric", value_name="Score")
+            st.plotly_chart(px.bar(melted_m, x="algorithm", y="Score", color="Metric", barmode="group", text_auto=".3f"), width="stretch")
+    with c2:
+        st.markdown("#### 💄 Amazon All_Beauty")
+        if "amazon" in bdata:
+            df_a = bdata["amazon"]
+            st.dataframe(df_a, width="stretch")
+            melted_a = df_a.melt(id_vars=["algorithm"], value_vars=["precision@10", "recall@10", "hit_rate@10", "ndcg@10"], var_name="Metric", value_name="Score")
+            st.plotly_chart(px.bar(melted_a, x="algorithm", y="Score", color="Metric", barmode="group", text_auto=".3f"), width="stretch")
+
+    st.divider()
+    st.markdown("#### 🧩 Phân cụm K-Means 2D (TMDB 5000)")
+    cm = movie_content.clustering_metrics
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Số cụm (K)", cm.get("n_clusters", 0))
+    m2.metric("Silhouette Score", f"{cm.get('silhouette_score', 0.0):.4f}")
+    m3.metric("Davies-Bouldin Index", f"{cm.get('davies_bouldin_index', 0.0):.4f}")
+    m4.metric("Calinski-Harabasz", f"{cm.get('calinski_harabasz_index', 0.0):.2f}")
+    plot_df = pd.DataFrame({
+        "PCA_1": movie_content.coords_2d[:, 0],
+        "PCA_2": movie_content.coords_2d[:, 1],
+        "Cluster": movie_content.kmeans_labels.astype(str),
+        "Title": movies_df["title"],
+    })
+    st.plotly_chart(px.scatter(plot_df, x="PCA_1", y="PCA_2", color="Cluster", hover_data=["Title"], opacity=0.72, height=480), width="stretch")

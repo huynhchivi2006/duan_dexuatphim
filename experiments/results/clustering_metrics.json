@@ -1,0 +1,7 @@
+{
+  "n_clusters": 20,
+  "silhouette_score": 0.03488699719309807,
+  "davies_bouldin_index": 4.8102293584290035,
+  "calinski_harabasz_index": 33.908149323009326,
+  "inertia": 3136.3359375
+}

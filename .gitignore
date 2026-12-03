@@ -1,0 +1,30 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Large raw/processed data & trained model artifacts
+data/raw/*.csv
+data/processed/*.parquet
+data/processed/*.csv
+models/**/*.joblib
+models/**/*.npy
+models/**/*.npz
+models/**/*.pkl
+*.db
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
