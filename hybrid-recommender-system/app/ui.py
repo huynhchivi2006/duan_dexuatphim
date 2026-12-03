@@ -303,20 +303,21 @@ def render_movie_detail(
 
 
 def render_about_page(movies_count: int = 0, products_count: int = 0) -> None:
-    """Render a centered, enriched Luxury Intro banner directly on the Home page."""
+    """Render an eloquent, centered Luxury Intro banner directly on the Home page."""
     intro_html = (
         '<div style="background:linear-gradient(135deg,rgba(24,29,41,0.94),rgba(10,12,18,0.98));'
-        'border:1px solid rgba(212,175,55,0.30);border-radius:18px;padding:24px 32px;margin-bottom:18px;'
+        'border:1px solid rgba(212,175,55,0.30);border-radius:18px;padding:24px 36px;margin-bottom:18px;'
         'box-shadow:0 14px 38px rgba(0,0,0,0.48);text-align:center;">'
         '<div style="font-size:0.70rem;letter-spacing:0.26em;color:#d4af37;text-transform:uppercase;font-weight:700;margin-bottom:8px;">'
-        '&#10022; HỆ THỐNG GỢI Ý THÔNG MINH ĐA MIỀN &#10022;</div>'
+        '&#10022; TRẢI NGHIỆM ĐIỆN ẢNH &amp; CÔNG NGHỆ CÁ NHÂN HÓA &#10022;</div>'
         '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.85rem;font-weight:700;'
         'background:linear-gradient(90deg,#fef3c7 0%,#f5d061 50%,#d4af37 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;'
         'margin-bottom:10px;">CINEMATE &amp; SMART SHOP</div>'
-        '<div style="font-size:0.94rem;color:#e5e7eb;line-height:1.68;max-width:860px;margin:0 auto;">'
-        'Nền tảng khám phá và gợi ý phim điện ảnh cùng sản phẩm công nghệ thông minh dựa trên sở thích cá nhân. '
-        'Hệ thống phân tích ngữ nghĩa nội dung bằng trí tuệ nhân tạo để kết nối bạn với những bộ phim Việt Nam, Hàn Quốc, '
-        'Trung Quốc, Anime Nhật Bản, Âu Mỹ đặc sắc nhất — kèm thông tin chi tiết, tóm tắt tiếng Việt và trailer chính thức.'
+        '<div style="font-size:0.95rem;color:#e5e7eb;line-height:1.72;max-width:780px;margin:0 auto;">'
+        'Không gian giải trí và mua sắm thông minh dành riêng cho gu thẩm mỹ của bạn. '
+        'Thay vì lạc lối giữa hàng nghìn lựa chọn, hệ thống trí tuệ nhân tạo sẽ thấu hiểu sở thích '
+        'qua từng thước phim bạn yêu mến và từng thiết bị bạn quan tâm — để mang đến những gợi ý '
+        'tinh tế, đồng điệu về cảm xúc lẫn phong cách.'
         '</div></div>'
     )
     st.markdown(intro_html, unsafe_allow_html=True)
