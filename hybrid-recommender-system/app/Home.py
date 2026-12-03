@@ -19,7 +19,6 @@ from app.ui import (
     render_product_detail,
     render_shop_grid,
 )
-from src.utils.streaming import is_public_domain
 from src.utils.auth import authenticate_user, get_user_favorites, has_permission, init_db, register_user
 from src.utils.catalog_manager import (
     add_movie,
@@ -177,7 +176,7 @@ if section == "Phim":
     with m_f2:
         rec_mode = st.selectbox(
             "✨ Chế độ hiển thị & Gợi ý",
-            ["Tất cả", "🎞️ Phim miễn phí (Xem trọn bộ)", "Theo phim vừa xem", "Theo phim yêu thích"],
+            ["Tất cả", "Theo phim vừa xem", "Theo phim yêu thích"],
         )
     with m_f3:
         sort_by = st.selectbox("🔽 Sắp xếp", ["Phổ biến", "Điểm cao", "Mới nhất"])
@@ -220,12 +219,7 @@ if section == "Phim":
         active_title = st.session_state.get("active_movie_title")
         favs = st.session_state.get("fav_movies", [])
 
-        if rec_mode == "🎞️ Phim miễn phí (Xem trọn bộ)":
-            st.markdown("#### 🎞️ Kho Phim Chiếu Miễn Phí (Public Domain — Bấm 'Xem chi tiết' để phát trọn bộ)")
-            free_df = movies_df[movies_df["title"].apply(is_public_domain)].sort_values("vote_average", ascending=False)
-            render_cinemate_showcase(free_df, key_prefix="cine_free", featured_first_row=False, on_select_movie=_on_pick_movie)
-
-        elif rec_mode == "Theo phim vừa xem" and active_title:
+        if rec_mode == "Theo phim vừa xem" and active_title:
             st.markdown(f"#### ✨ Gợi ý theo phim vừa xem: **{active_title}**")
             idx = movie_content.items_df[movie_content.items_df["title"] == active_title].index[0]
             rec_idx, _ = movie_content.recommend_similar(int(idx), method="Sentence Embeddings", top_k=11)
