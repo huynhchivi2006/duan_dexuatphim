@@ -22,7 +22,7 @@ def get_config() -> Dict[str, Any]:
 
 
 @st.cache_data
-def load_domain_data(domain: str, _mtime: float = 0.0) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def load_domain_data(domain: str, mtime: float = 0.0) -> Tuple[pd.DataFrame, pd.DataFrame]:
     cfg = get_config()
     pdir = Path(cfg["resolved_paths"]["processed_dir"])
     if domain == "movies":
@@ -50,10 +50,10 @@ def get_domain_mtime(domain: str) -> float:
 
 
 @st.cache_resource
-def load_domain_models(domain: str) -> Tuple[DomainContentEngine, CollaborativeFilteringModel]:
+def load_domain_models(domain: str, mtime: float = 0.0) -> Tuple[DomainContentEngine, CollaborativeFilteringModel]:
     cfg = get_config()
     mdir = Path(cfg["resolved_paths"]["models_dir"]) / domain
-    items_df, _ = load_domain_data(domain)
+    items_df, _ = load_domain_data(domain, mtime=mtime)
     content = DomainContentEngine.load(mdir / "content", items_df)
     cf = CollaborativeFilteringModel.load(mdir / "cf")
     return content, cf

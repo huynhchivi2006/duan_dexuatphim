@@ -47,10 +47,12 @@ if st.query_params.get("home") == "1":
 auth_user = st.session_state.get("auth_user")
 current_role = auth_user["role"] if auth_user else "guest"
 
-movies_df, _ = load_domain_data("movies", _mtime=get_domain_mtime("movies"))
-elec_items, _ = load_domain_data("electronics", _mtime=get_domain_mtime("electronics"))
-movie_content, _ = load_domain_models("movies")
-elec_content, _ = load_domain_models("electronics")
+m_mtime = get_domain_mtime("movies")
+e_mtime = get_domain_mtime("electronics")
+movies_df, _ = load_domain_data("movies", mtime=m_mtime)
+elec_items, _ = load_domain_data("electronics", mtime=e_mtime)
+movie_content, _ = load_domain_models("movies", mtime=m_mtime)
+elec_content, _ = load_domain_models("electronics", mtime=e_mtime)
 
 # Top Header: Clickable Brand | Menu (RBAC-filtered) | Search | Optional Account Popover
 top_left, top_mid, top_search, top_auth = st.columns([1.35, 1.85, 1.45, 0.95])
