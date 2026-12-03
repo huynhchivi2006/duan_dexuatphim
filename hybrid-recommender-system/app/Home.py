@@ -242,21 +242,27 @@ if section == "Phim":
             _render_pagination(len(filtered), page_size=page_size, state_key="movie_page", label="phim")
 
 elif section == "Đồ điện tử":
-    PROD_CAT_KEYWORDS = {
-        "Tất cả": "",
-        "🎧 Tai nghe & Âm thanh": "headphone|earbud|speaker|audio|bluetooth|soundbar",
-        "🖱️ Chuột & Bàn phím": "mouse|keyboard|pad|usb|hub",
-        "📷 Máy ảnh & Quay phim": "camera|lens|tripod|instax|gopro|video",
-        "🔌 Cáp & Sạc": "cable|hdmi|charger|adapter|power bank|battery",
-        "💻 Phụ kiện Laptop & Tablet": "case|cover|macbook|ipad|stand|sleeve",
+    PROD_CAT_RULES = {
+        "Tất cả": ("", ""),
+        "🎧 Tai nghe & Âm thanh": (r"\b(?:headphone|headphones|earbud|earbuds|earphone|earphones|headset|speaker|speakers|soundbar)\b", r"\b(?:case|cover|sleeve|cable|adapter|earpad|tips only)\b"),
+        "🖱️ Chuột & Bàn phím": (r"\b(?:mouse|mice|keyboard|keyboards)\b", r"\b(?:keyboard cover|mouse pad|mousepad|skin|case)\b"),
+        "📷 Máy ảnh & Quay phim": (r"\b(?:camera|cameras|dslr|camcorder|webcam|instax|gopro|tripod)\b", r"\b(?:cable|adapter|compatible with)\b"),
+        "🔌 Cáp & Sạc": (r"\b(?:cable|cables|charger|chargers|adapter|hdmi|power bank)\b", ""),
+        "💻 Laptop & Tablet": (r"\b(?:laptop|macbook|ipad|tablet|chromebook)\b", r"\b(?:cable|charger|case|cover|sleeve|backpack|bag)\b"),
     }
     with st.sidebar:
         st.markdown("### 🛍️ Smart Shop")
-        sel_pcat = st.selectbox("Danh mục thiết bị", list(PROD_CAT_KEYWORDS.keys()))
+        sel_pcat = st.selectbox("Danh mục thiết bị", list(PROD_CAT_RULES.keys()))
         psort = st.selectbox("Sắp xếp", ["Phổ biến (Nhiều đánh giá)", "Đánh giá cao (★)"])
         fav_p = st.session_state.get("fav_products", [])
         if fav_p:
             st.caption(f"❤️ Đã lưu: **{len(fav_p)}** sản phẩm")
+
+    p_sig = f"elec|{search_q.strip()}|{sel_pcat}|{psort}"
+    if st.session_state.get("last_elec_sig") != p_sig:
+        st.session_state["last_elec_sig"] = p_sig
+        st.session_state["elec_page"] = 1
+        st.session_state["selected_product_detail"] = None
 
     def _on_pick_item(iid: str) -> None:
         st.session_state["selected_product_detail"] = iid
@@ -277,26 +283,29 @@ elif section == "Đồ điện tử":
         filtered_p = elec_items.copy()
         if search_q.strip():
             filtered_p = filtered_p[filtered_p["title"].str.contains(search_q.strip(), case=False, na=False)]
-        kw_pat = PROD_CAT_KEYWORDS[sel_pcat]
-        if kw_pat:
-            filtered_p = filtered_p[filtered_p["title"].str.contains(kw_pat, case=False, na=False)]
+        inc_pat, exc_pat = PROD_CAT_RULES[sel_pcat]
+        if inc_pat:
+            filtered_p = filtered_p[filtered_p["title"].str.contains(inc_pat, case=False, regex=True, na=False)]
+        if exc_pat:
+            filtered_p = filtered_p[~filtered_p["title"].str.contains(exc_pat, case=False, regex=True, na=False)]
 
         if psort.startswith("Đánh giá cao"):
             filtered_p = filtered_p[filtered_p["rating_number"] >= 20].sort_values(["average_rating", "rating_number"], ascending=False)
         else:
             filtered_p = filtered_p.sort_values("rating_number", ascending=False)
 
-        p_sig = f"elec|{search_q.strip()}|{sel_pcat}|{psort}"
-        if st.session_state.get("last_elec_sig") != p_sig:
-            st.session_state["last_elec_sig"] = p_sig
-            st.session_state["elec_page"] = 1
-
         if sel_pcat != "Tất cả" and len(filtered_p) > 0:
-            top_seed = elec_content.id_to_idx[str(filtered_p.iloc[0]["item_id"])]
-            rec_cat_idx, rec_cat_scores = elec_content.recommend_similar(top_seed, method="Sentence Embeddings", top_k=3)
-            st.markdown(f"#### ✨ Gợi ý nổi bật cho **{sel_pcat}**")
-            render_shop_grid(elec_items.iloc[rec_cat_idx], scores=rec_cat_scores.tolist(), cols_per_row=3, key_prefix="shop_cat_rec", on_select_item=_on_pick_item)
-            st.divider()
+            # Recommend strictly WITHIN the filtered category
+            cat_indices = [elec_content.id_to_idx[str(iid)] for iid in filtered_p["item_id"].head(25) if str(iid) in elec_content.id_to_idx]
+            if cat_indices:
+                sims = elec_content.similarity_vector_for_profile(cat_indices[:10], method="Sentence Embeddings")
+                valid_mask = np.isin(elec_items["item_id"].to_numpy(), filtered_p["item_id"].to_numpy())
+                quality = (elec_items["average_rating"].to_numpy() / 5.0) * np.log1p(elec_items["rating_number"].to_numpy()) / 12.0
+                cat_score = np.where(valid_mask, 0.65 * sims + 0.35 * quality, -np.inf)
+                rec_cat_idx = cat_score.argsort()[::-1][:3]
+                st.markdown(f"#### ✨ Gợi ý nổi bật cho **{sel_pcat}**")
+                render_shop_grid(elec_items.iloc[rec_cat_idx], scores=sims[rec_cat_idx].tolist(), cols_per_row=3, key_prefix="shop_cat_rec", on_select_item=_on_pick_item)
+                st.divider()
 
         cur_epage, _ = _get_current_page(len(filtered_p), page_size=9, state_key="elec_page")
         e_start = (cur_epage - 1) * 9
