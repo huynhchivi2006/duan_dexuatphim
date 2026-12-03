@@ -303,16 +303,20 @@ def render_movie_detail(
 
 
 def render_about_page(movies_count: int = 0, products_count: int = 0) -> None:
-    """Render a clean, minimal Luxury Intro banner directly on the Home page (Name + Purpose only)."""
+    """Render a centered, enriched Luxury Intro banner directly on the Home page."""
     intro_html = (
-        '<div style="background:linear-gradient(135deg,rgba(24,29,41,0.92),rgba(10,12,18,0.96));'
-        'border:1px solid rgba(212,175,55,0.28);border-radius:16px;padding:18px 24px;margin-bottom:14px;'
-        'box-shadow:0 12px 32px rgba(0,0,0,0.42);">'
-        '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.45rem;font-weight:700;color:#f5d061;margin-bottom:6px;">'
-        'CINEMATE &amp; SMART SHOP</div>'
-        '<div style="font-size:0.92rem;color:#e5e7eb;line-height:1.55;">'
-        'Nền tảng gợi ý phim điện ảnh và sản phẩm công nghệ thông minh dựa trên sở thích người dùng, '
-        'giúp bạn dễ dàng tìm kiếm, xem thông tin chi tiết, trailer và khám phá những nội dung tương tự phù hợp nhất.'
+        '<div style="background:linear-gradient(135deg,rgba(24,29,41,0.94),rgba(10,12,18,0.98));'
+        'border:1px solid rgba(212,175,55,0.30);border-radius:18px;padding:24px 32px;margin-bottom:18px;'
+        'box-shadow:0 14px 38px rgba(0,0,0,0.48);text-align:center;">'
+        '<div style="font-size:0.70rem;letter-spacing:0.26em;color:#d4af37;text-transform:uppercase;font-weight:700;margin-bottom:8px;">'
+        '&#10022; HỆ THỐNG GỢI Ý THÔNG MINH ĐA MIỀN &#10022;</div>'
+        '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.85rem;font-weight:700;'
+        'background:linear-gradient(90deg,#fef3c7 0%,#f5d061 50%,#d4af37 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;'
+        'margin-bottom:10px;">CINEMATE &amp; SMART SHOP</div>'
+        '<div style="font-size:0.94rem;color:#e5e7eb;line-height:1.68;max-width:860px;margin:0 auto;">'
+        'Nền tảng khám phá và gợi ý phim điện ảnh cùng sản phẩm công nghệ thông minh dựa trên sở thích cá nhân. '
+        'Hệ thống phân tích ngữ nghĩa nội dung bằng trí tuệ nhân tạo để kết nối bạn với những bộ phim Việt Nam, Hàn Quốc, '
+        'Trung Quốc, Anime Nhật Bản, Âu Mỹ đặc sắc nhất — kèm thông tin chi tiết, tóm tắt tiếng Việt và trailer chính thức.'
         '</div></div>'
     )
     st.markdown(intro_html, unsafe_allow_html=True)

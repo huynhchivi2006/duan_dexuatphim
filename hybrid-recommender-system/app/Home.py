@@ -169,20 +169,36 @@ def _render_pagination(total_items: int, page_size: int, state_key: str, label: 
 
 
 if section == "Phim":
+    MOVIE_CATEGORIES = [
+        "Tất cả",
+        "🇻🇳 Phim Việt Nam",
+        "🇰🇷 Phim Hàn Quốc",
+        "🇨🇳 Phim Trung Quốc",
+        "🇯🇵 Anime & Nhật Bản",
+        "🇺🇸 Phim Âu Mỹ",
+        "🇮🇳 Phim Ấn Độ",
+        "💕 Phim Tình Cảm",
+        "💥 Phim Hành Động",
+        "👻 Phim Kinh Dị",
+        "😂 Phim Hài Hước",
+        "🚀 Khoa Học Viễn Tưởng",
+    ]
     all_genres = sorted({g for gl in movies_df["genres_list"] for g in gl})
-    m_f1, m_f2, m_f3 = st.columns([1.4, 1.8, 1.2])
+    m_f0, m_f1, m_f2, m_f3 = st.columns([1.4, 1.2, 1.4, 1.1])
+    with m_f0:
+        sel_mcat = st.selectbox("📂 Danh mục phim", MOVIE_CATEGORIES)
     with m_f1:
         sel_genre = st.selectbox("🎭 Thể loại", ["Tất cả"] + all_genres)
     with m_f2:
         rec_mode = st.selectbox(
-            "✨ Chế độ hiển thị & Gợi ý",
+            "✨ Gợi ý",
             ["Tất cả", "Theo phim vừa xem", "Theo phim yêu thích"],
         )
     with m_f3:
         sort_by = st.selectbox("🔽 Sắp xếp", ["Phổ biến", "Điểm cao", "Mới nhất"])
 
     # Reset page to 1 when filter/search/sort changes
-    filter_sig = f"{sel_genre}|{search_q.strip()}|{sort_by}|{rec_mode}"
+    filter_sig = f"{sel_mcat}|{sel_genre}|{search_q.strip()}|{sort_by}|{rec_mode}"
     if st.session_state.get("last_movie_filter_sig") != filter_sig:
         st.session_state["last_movie_filter_sig"] = filter_sig
         st.session_state["movie_page"] = 1
@@ -206,6 +222,36 @@ if section == "Phim":
         filtered = movies_df.copy()
         if search_q.strip():
             filtered = filtered[filtered["title"].str.contains(search_q.strip(), case=False, na=False)]
+        if sel_mcat != "Tất cả":
+            langs = filtered["original_language"] if "original_language" in filtered.columns else "en"
+            if sel_mcat == "🇻🇳 Phim Việt Nam":
+                filtered = filtered[langs == "vi"]
+            elif sel_mcat == "🇰🇷 Phim Hàn Quốc":
+                filtered = filtered[langs == "ko"]
+            elif sel_mcat == "🇨🇳 Phim Trung Quốc":
+                filtered = filtered[langs.isin(["zh", "cn"])]
+            elif sel_mcat == "🇯🇵 Anime & Nhật Bản":
+                filtered = filtered[
+                    (langs == "ja")
+                    | (
+                        filtered["genres_list"].apply(lambda gl: "Animation" in gl)
+                        & filtered["keywords_str"].str.contains("anime|japan", case=False, na=False)
+                    )
+                ]
+            elif sel_mcat == "🇺🇸 Phim Âu Mỹ":
+                filtered = filtered[langs.isin(["en", "fr", "de", "es", "it", "pt"])]
+            elif sel_mcat == "🇮🇳 Phim Ấn Độ":
+                filtered = filtered[langs == "hi"]
+            elif sel_mcat == "💕 Phim Tình Cảm":
+                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Romance" in gl)]
+            elif sel_mcat == "💥 Phim Hành Động":
+                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Action" in gl)]
+            elif sel_mcat == "👻 Phim Kinh Dị":
+                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Horror" in gl)]
+            elif sel_mcat == "😂 Phim Hài Hước":
+                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Comedy" in gl)]
+            elif sel_mcat == "🚀 Khoa Học Viễn Tưởng":
+                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Science Fiction" in gl)]
         if sel_genre != "Tất cả":
             filtered = filtered[filtered["genres_list"].apply(lambda gl: sel_genre in gl)]
 
@@ -222,26 +268,26 @@ if section == "Phim":
         if rec_mode == "Theo phim vừa xem" and active_title:
             st.markdown(f"#### ✨ Gợi ý theo phim vừa xem: **{active_title}**")
             idx = movie_content.items_df[movie_content.items_df["title"] == active_title].index[0]
-            rec_idx, _ = movie_content.recommend_similar(int(idx), method="Sentence Embeddings", top_k=11)
-            render_cinemate_showcase(movies_df.iloc[rec_idx], key_prefix="cine_last", featured_first_row=True, on_select_movie=_on_pick_movie)
+            rec_idx, _ = movie_content.recommend_similar(int(idx), method="Sentence Embeddings", top_k=12)
+            render_cinemate_showcase(movies_df.iloc[rec_idx], key_prefix="cine_last", featured_first_row=False, on_select_movie=_on_pick_movie)
 
         elif rec_mode == "Theo phim yêu thích" and favs:
             st.markdown("#### ❤️ Gợi ý theo phim yêu thích")
             liked_idx = [movie_content.items_df[movie_content.items_df["title"] == t].index[0] for t in favs if t in movie_content.items_df["title"].values]
             sims = movie_content.similarity_vector_for_profile(liked_idx, method="Sentence Embeddings")
             sims[liked_idx] = -1.0
-            top_idx = sims.argsort()[::-1][:11]
-            render_cinemate_showcase(movies_df.iloc[top_idx], key_prefix="cine_fav", featured_first_row=True, on_select_movie=_on_pick_movie)
+            top_idx = sims.argsort()[::-1][:12]
+            render_cinemate_showcase(movies_df.iloc[top_idx], key_prefix="cine_fav", featured_first_row=False, on_select_movie=_on_pick_movie)
 
         else:
-            page_size = 9
+            page_size = 12
             cur_page, _ = _get_current_page(len(filtered), page_size=page_size, state_key="movie_page")
 
-            # Minimal Luxury Intro directly visible on the Home Page
-            if cur_page == 1 and sel_genre == "Tất cả" and not search_q.strip():
+            # Centered Luxury Intro Banner directly visible on the Home Page
+            if cur_page == 1 and sel_mcat == "Tất cả" and sel_genre == "Tất cả" and not search_q.strip():
                 render_about_page()
 
-            if sel_genre != "Tất cả" and len(filtered) > 0:
+            if (sel_mcat != "Tất cả" or sel_genre != "Tất cả") and len(filtered) > 0:
                 genre_indices = [movie_content.id_to_idx[int(mid)] for mid in filtered["movie_id"].head(50) if int(mid) in movie_content.id_to_idx]
                 if genre_indices:
                     sims = movie_content.similarity_vector_for_profile(genre_indices[:15], method="Sentence Embeddings")
@@ -249,14 +295,15 @@ if section == "Phim":
                     quality = (movies_df["vote_average"].to_numpy() / 10.0) * np.log1p(movies_df["vote_count"].to_numpy()) / 10.0
                     genre_score = np.where(valid_mask, 0.55 * sims + 0.45 * quality, -np.inf)
                     rec_genre_idx = genre_score.argsort()[::-1][:4]
-                    st.markdown(f"#### ✨ Đề xuất nổi bật cho thể loại **{sel_genre}**")
+                    cat_label = sel_mcat if sel_mcat != "Tất cả" else sel_genre
+                    st.markdown(f"#### ✨ Đề xuất nổi bật cho **{cat_label}**")
                     render_cinemate_showcase(movies_df.iloc[rec_genre_idx], key_prefix="cine_genre_rec", featured_first_row=False, on_select_movie=_on_pick_movie)
                     st.divider()
 
             start_i = (cur_page - 1) * page_size
             page_df = filtered.iloc[start_i : start_i + page_size]
 
-            render_cinemate_showcase(page_df, key_prefix=f"cine_p{cur_page}", featured_first_row=True, on_select_movie=_on_pick_movie)
+            render_cinemate_showcase(page_df, key_prefix=f"cine_p{cur_page}", featured_first_row=False, on_select_movie=_on_pick_movie)
             _render_pagination(len(filtered), page_size=page_size, state_key="movie_page", label="phim")
 
 elif section == "Đồ điện tử":
