@@ -30,7 +30,7 @@ from src.utils.catalog_manager import (
     update_product,
 )
 
-st.set_page_config(page_title="Cinemate", page_icon="🎬", layout="wide")
+st.set_page_config(page_title="Cinemate", page_icon="🎬", layout="wide", initial_sidebar_state="collapsed")
 inject_cinemate_css()
 init_db()
 
@@ -63,7 +63,7 @@ with top_left:
         unsafe_allow_html=True,
     )
 with top_mid:
-    menu_options = ["Phim", "Đồ điện tử", "Giới thiệu"]
+    menu_options = ["Phim", "Đồ điện tử"]
     if has_permission(current_role, "view_experiments"):
         menu_options.append("Thực nghiệm")
     if has_permission(current_role, "manage_catalog"):
@@ -170,15 +170,17 @@ def _render_pagination(total_items: int, page_size: int, state_key: str, label: 
 
 
 if section == "Phim":
-    with st.sidebar:
-        st.markdown("### 🎬 Cinemate")
-        all_genres = sorted({g for gl in movies_df["genres_list"] for g in gl})
-        sel_genre = st.selectbox("Thể loại", ["Tất cả"] + all_genres)
-        rec_mode = st.radio(
-            "Gợi ý",
-            ["Tất cả", "🎞️ Phim miễn phí (Xem ngay)", "Theo phim vừa xem", "Theo phim yêu thích"],
+    all_genres = sorted({g for gl in movies_df["genres_list"] for g in gl})
+    m_f1, m_f2, m_f3 = st.columns([1.4, 1.8, 1.2])
+    with m_f1:
+        sel_genre = st.selectbox("🎭 Thể loại", ["Tất cả"] + all_genres)
+    with m_f2:
+        rec_mode = st.selectbox(
+            "✨ Chế độ hiển thị & Gợi ý",
+            ["Tất cả", "🎞️ Phim miễn phí (Xem trọn bộ)", "Theo phim vừa xem", "Theo phim yêu thích"],
         )
-        sort_by = st.selectbox("Sắp xếp", ["Phổ biến", "Điểm cao", "Mới nhất"])
+    with m_f3:
+        sort_by = st.selectbox("🔽 Sắp xếp", ["Phổ biến", "Điểm cao", "Mới nhất"])
 
     # Reset page to 1 when filter/search/sort changes
     filter_sig = f"{sel_genre}|{search_q.strip()}|{sort_by}|{rec_mode}"
@@ -218,7 +220,7 @@ if section == "Phim":
         active_title = st.session_state.get("active_movie_title")
         favs = st.session_state.get("fav_movies", [])
 
-        if rec_mode == "🎞️ Phim miễn phí (Xem ngay)":
+        if rec_mode == "🎞️ Phim miễn phí (Xem trọn bộ)":
             st.markdown("#### 🎞️ Kho Phim Chiếu Miễn Phí (Public Domain — Bấm 'Xem chi tiết' để phát trọn bộ)")
             free_df = movies_df[movies_df["title"].apply(is_public_domain)].sort_values("vote_average", ascending=False)
             render_cinemate_showcase(free_df, key_prefix="cine_free", featured_first_row=False, on_select_movie=_on_pick_movie)
@@ -238,6 +240,14 @@ if section == "Phim":
             render_cinemate_showcase(movies_df.iloc[top_idx], key_prefix="cine_fav", featured_first_row=True, on_select_movie=_on_pick_movie)
 
         else:
+            page_size = 9
+            cur_page, _ = _get_current_page(len(filtered), page_size=page_size, state_key="movie_page")
+
+            # Compact Luxury Intro Banner right on the Home Page
+            if cur_page == 1 and sel_genre == "Tất cả" and not search_q.strip():
+                with st.expander("✨ Giới thiệu hệ thống CINEMATE & SMART SHOP (Intelligent Hybrid Recommender)", expanded=False):
+                    render_about_page(len(movies_df), len(elec_items))
+
             if sel_genre != "Tất cả" and len(filtered) > 0:
                 genre_indices = [movie_content.id_to_idx[int(mid)] for mid in filtered["movie_id"].head(50) if int(mid) in movie_content.id_to_idx]
                 if genre_indices:
@@ -250,8 +260,6 @@ if section == "Phim":
                     render_cinemate_showcase(movies_df.iloc[rec_genre_idx], key_prefix="cine_genre_rec", featured_first_row=False, on_select_movie=_on_pick_movie)
                     st.divider()
 
-            page_size = 9
-            cur_page, _ = _get_current_page(len(filtered), page_size=page_size, state_key="movie_page")
             start_i = (cur_page - 1) * page_size
             page_df = filtered.iloc[start_i : start_i + page_size]
 
@@ -267,13 +275,17 @@ elif section == "Đồ điện tử":
         "🔌 Cáp & Sạc": (r"\b(?:cable|cables|charger|chargers|adapter|hdmi|power bank)\b", ""),
         "💻 Laptop & Tablet": (r"\b(?:laptop|macbook|ipad|tablet|chromebook)\b", r"\b(?:cable|charger|case|cover|sleeve|backpack|bag)\b"),
     }
-    with st.sidebar:
-        st.markdown("### 🛍️ Smart Shop")
-        sel_pcat = st.selectbox("Danh mục thiết bị", list(PROD_CAT_RULES.keys()))
-        psort = st.selectbox("Sắp xếp", ["Phổ biến (Nhiều đánh giá)", "Đánh giá cao (★)"])
+    e_f1, e_f2, e_f3 = st.columns([2, 1.5, 1])
+    with e_f1:
+        sel_pcat = st.selectbox("🛍️ Danh mục thiết bị", list(PROD_CAT_RULES.keys()))
+    with e_f2:
+        psort = st.selectbox("🔽 Sắp xếp", ["Phổ biến (Nhiều đánh giá)", "Đánh giá cao (★)"])
+    with e_f3:
         fav_p = st.session_state.get("fav_products", [])
-        if fav_p:
-            st.caption(f"❤️ Đã lưu: **{len(fav_p)}** sản phẩm")
+        st.markdown(
+            f"<div style='padding-top:32px;color:#f5d061;font-size:0.86rem;font-weight:600;'>❤️ Đã lưu: {len(fav_p)} sản phẩm</div>",
+            unsafe_allow_html=True,
+        )
 
     p_sig = f"elec|{search_q.strip()}|{sel_pcat}|{psort}"
     if st.session_state.get("last_elec_sig") != p_sig:
@@ -330,9 +342,6 @@ elif section == "Đồ điện tử":
 
         render_shop_grid(page_elec, cols_per_row=3, key_prefix=f"shop_p{cur_epage}", on_select_item=_on_pick_item)
         _render_pagination(len(filtered_p), page_size=9, state_key="elec_page", label="sản phẩm")
-
-elif section == "Giới thiệu":
-    render_about_page(len(movies_df), len(elec_items))
 
 elif section == "Thực nghiệm" and has_permission(current_role, "view_experiments"):
     import pandas as pd

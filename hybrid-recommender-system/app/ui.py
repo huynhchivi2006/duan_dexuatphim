@@ -28,12 +28,10 @@ def inject_cinemate_css() -> None:
                 #06070b;
             color: #f3f4f6;
         }
-        [data-testid="stSidebarNav"] { display: none; }
-        [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #0c0f16 0%, #07090e 100%);
-            border-right: 1px solid rgba(212, 175, 55, 0.16);
-        }
-        .block-container { padding-top: 3.2rem; padding-bottom: 2.5rem; max-width: 1420px; }
+        [data-testid="stSidebarNav"],
+        [data-testid="stSidebar"],
+        [data-testid="collapsedControl"] { display: none !important; }
+        .block-container { padding-top: 3.0rem; padding-bottom: 2.5rem; max-width: 1420px; }
         .brand-lockup { display: flex; flex-direction: column; line-height: 1.05; }
         .brand-main {
             font-family: 'Playfair Display', Georgia, serif;
@@ -380,7 +378,7 @@ def render_about_page(movies_count: int, products_count: int) -> None:
         st.markdown(
             """
 ### 🎬 Hướng dẫn trải nghiệm nhanh
-- **Xem phim trực tiếp:** Chọn **`🎞️ Phim miễn phí (Xem ngay)`** ở thanh bên (gồm các phim kinh điển Public Domain như *Night of the Living Dead*, *Metropolis*, *Charade*, *The General*, *His Girl Friday*, *Nosferatu*) rồi bấm **`▶ Xem chi tiết`** để phát trọn bộ phim ngay trên web.
+- **Xem phim trực tiếp:** Chọn **`🎞️ Phim miễn phí (Xem trọn bộ)`** ở menu lọc phía trên (gồm các phim kinh điển Public Domain như *Night of the Living Dead*, *Metropolis*, *Charade*, *The General*, *His Girl Friday*, *Nosferatu*) rồi bấm **`▶ Xem chi tiết`** để phát trọn bộ phim ngay trên web.
 - **Khám phá & Cá nhân hóa:** Bấm **`♡`** để lưu phim yêu thích, hệ thống tự động gợi ý danh sách tương tự theo ngữ nghĩa.
 - **Phân quyền tài khoản:** Khách xem tự do không cần đăng nhập; tài khoản **`admin / admin123`** mở thêm tab **`Thực nghiệm`** và **`Quản lý kho`**.
 """
