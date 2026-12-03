@@ -1,6 +1,5 @@
-"""Real movie poster fetcher (Wikipedia Summary + Search API fallback) with disk cache."""
+"""Real movie poster fetcher using batched Wikipedia PageImages API + disk cache (avoids 429 rate limits)."""
 
-from concurrent.futures import ThreadPoolExecutor
 import html
 import json
 import os
@@ -12,7 +11,7 @@ import requests
 from src.utils.config import PROJECT_ROOT
 
 CACHE_PATH = PROJECT_ROOT / "data" / "processed" / "poster_cache.json"
-HEADERS = {"User-Agent": "CinemateLuxuryRecommender/1.0 (academic-project)"}
+HEADERS = {"User-Agent": "CinemateLuxuryRecommender/2.0 (https://github.com/huynhchivi2006/duan_dexuatphim)"}
 
 
 def _load_cache() -> Dict[str, str]:
@@ -37,100 +36,140 @@ def make_fallback_poster_svg(title: str, year: str = "", genre: str = "") -> str
     safe_year = html.escape(str(year))
     safe_genre = html.escape(str(genre) or "CINEMA")
     svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260" viewBox="0 0 400 260">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">'
         f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
         f'<stop offset="0%" stop-color="#1c202c"/><stop offset="100%" stop-color="#090b10"/>'
         f'</linearGradient></defs>'
-        f'<rect width="400" height="260" rx="12" fill="url(#g)"/>'
-        f'<rect x="12" y="12" width="376" height="236" rx="8" fill="none" stroke="#d4af37" stroke-opacity="0.35"/>'
-        f'<text x="200" y="52" text-anchor="middle" fill="#d4af37" font-family="sans-serif" font-size="11" letter-spacing="2">{safe_genre.upper()}</text>'
-        f'<text x="200" y="130" text-anchor="middle" fill="#f9fafb" font-family="Georgia, serif" font-size="20" font-weight="700">{safe_title}</text>'
-        f'<text x="200" y="168" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="13">{safe_year}</text>'
+        f'<rect width="400" height="600" rx="12" fill="url(#g)"/>'
+        f'<rect x="14" y="14" width="372" height="572" rx="8" fill="none" stroke="#d4af37" stroke-opacity="0.35"/>'
+        f'<text x="200" y="75" text-anchor="middle" fill="#d4af37" font-family="sans-serif" font-size="13" letter-spacing="2">{safe_genre.upper()}</text>'
+        f'<text x="200" y="290" text-anchor="middle" fill="#f9fafb" font-family="Georgia, serif" font-size="22" font-weight="700">{safe_title}</text>'
+        f'<text x="200" y="335" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="15">{safe_year}</text>'
         f'</svg>'
     )
     return "data:image/svg+xml;utf8," + quote(svg)
 
 
-def _fetch_wiki_summary_thumb(slug_title: str, require_film_kw: bool = False) -> str | None:
-    slug = quote(slug_title.replace(" ", "_"), safe="()_'-:")
-    url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{slug}"
-    try:
-        resp = requests.get(url, headers=HEADERS, timeout=4)
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
-        if data.get("type") == "disambiguation":
-            return None
-        if require_film_kw:
-            blob = ((data.get("description") or "") + " " + (data.get("extract") or "")).lower()
-            if "film" not in blob and "movie" not in blob:
-                return None
-        return data.get("thumbnail", {}).get("source")
-    except Exception:
-        return None
-
-
-def _fetch_wikipedia_poster(title: str, year: str) -> str | None:
-    clean_title = str(title).strip()
-    clean_year = str(year).strip()
-
-    # 1. Direct summary candidates
-    candidates: List[Tuple[str, bool]] = []
-    if clean_year and clean_year.isdigit():
-        candidates.append((f"{clean_title} ({clean_year} film)", False))
-    candidates.append((f"{clean_title} (film)", False))
-    candidates.append((clean_title, True))
-
-    for cand, req_kw in candidates:
-        thumb = _fetch_wiki_summary_thumb(cand, require_film_kw=req_kw)
-        if thumb:
-            return thumb
-
-    # 2. Fallback: Wikipedia Search API for exact film page
-    try:
-        q = f"{clean_title} {clean_year} film" if clean_year.isdigit() else f"{clean_title} film"
-        sr = requests.get(
-            "https://en.wikipedia.org/w/api.php",
-            params={"action": "query", "list": "search", "srsearch": q, "srlimit": 2, "format": "json"},
-            headers=HEADERS,
-            timeout=4,
-        )
-        if sr.status_code == 200:
-            hits = sr.json().get("query", {}).get("search", [])
-            for hit in hits:
-                thumb = _fetch_wiki_summary_thumb(hit["title"], require_film_kw=True)
+def _batch_wiki_pageimages(titles_list: List[str], host: str = "en.wikipedia.org") -> Dict[str, str]:
+    """Fetch thumbnails for up to 50 Wikipedia page titles in ONE HTTP request."""
+    found: Dict[str, str] = {}
+    if not titles_list:
+        return found
+    for i in range(0, len(titles_list), 40):
+        chunk = titles_list[i : i + 40]
+        try:
+            resp = requests.get(
+                f"https://{host}/w/api.php",
+                params={
+                    "action": "query",
+                    "prop": "pageimages",
+                    "piprop": "thumbnail",
+                    "pithumbsize": 500,
+                    "redirects": 1,
+                    "titles": "|".join(chunk),
+                    "format": "json",
+                },
+                headers=HEADERS,
+                timeout=10,
+            )
+            if resp.status_code != 200:
+                continue
+            data = resp.json().get("query", {})
+            # Map normalized/redirected titles back to original requested title
+            norm_map = {n["to"]: n["from"] for n in data.get("normalized", [])}
+            redir_map = {r["to"]: norm_map.get(r["from"], r["from"]) for r in data.get("redirects", [])}
+            for page in data.get("pages", {}).values():
+                thumb = (page.get("thumbnail") or {}).get("source")
                 if thumb:
-                    return thumb
-    except Exception:
-        pass
+                    ptitle = page.get("title", "")
+                    orig = redir_map.get(ptitle, norm_map.get(ptitle, ptitle))
+                    found[orig] = thumb
+                    found[ptitle] = thumb
+        except Exception:
+            continue
+    return found
+
+
+def _search_single_wiki_poster(title: str, year: str) -> str | None:
+    """Gentle single-movie search fallback (EN then VI Wikipedia)."""
+    for host, q in [
+        ("en.wikipedia.org", f"{title} {year} film" if year.isdigit() else f"{title} film"),
+        ("vi.wikipedia.org", f"{title} phim"),
+    ]:
+        try:
+            sr = requests.get(
+                f"https://{host}/w/api.php",
+                params={"action": "query", "list": "search", "srsearch": q, "srlimit": 2, "format": "json"},
+                headers=HEADERS,
+                timeout=6,
+            )
+            if sr.status_code != 200:
+                continue
+            hits = [h["title"] for h in sr.json().get("query", {}).get("search", [])]
+            if hits:
+                thumbs = _batch_wiki_pageimages(hits, host=host)
+                for h in hits:
+                    if h in thumbs:
+                        return thumbs[h]
+        except Exception:
+            continue
     return None
 
 
 def get_posters_batch(movies: Iterable[Tuple[int, str, str, str]]) -> Dict[int, str]:
-    """Fetch real movie poster URLs with persistent JSON cache."""
+    """Fetch real movie poster URLs via batched Wikipedia PageImages API + persistent cache."""
     movie_list = list(movies)
     cache = _load_cache()
     tmdb_key = os.getenv("TMDB_API_KEY", "").strip()
 
     missing = [m for m in movie_list if not cache.get(str(m[0]))]
     if missing:
-        def _resolve(item: Tuple[int, str, str, str]) -> Tuple[str, str]:
-            mid, title, year, _ = item
-            url = None
-            if tmdb_key:
+        # 1. Optional TMDB key lookup
+        if tmdb_key:
+            still_missing = []
+            for mid, title, year, genre in missing:
                 try:
                     r = requests.get(f"https://api.themoviedb.org/3/movie/{mid}", params={"api_key": tmdb_key}, timeout=4)
                     if r.status_code == 200 and r.json().get("poster_path"):
-                        url = f"https://image.tmdb.org/t/p/w500{r.json()['poster_path']}"
+                        cache[str(mid)] = f"https://image.tmdb.org/t/p/w500{r.json()['poster_path']}"
+                        continue
                 except Exception:
                     pass
-            if not url:
-                url = _fetch_wikipedia_poster(title, year)
-            return str(mid), (url or "")
+                still_missing.append((mid, title, year, genre))
+            missing = still_missing
 
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            for mid_str, found_url in pool.map(_resolve, missing):
-                cache[mid_str] = found_url
+        # 2. Batched Wikipedia PageImages lookup (1-3 HTTP calls for all missing!)
+        if missing:
+            cand_titles: List[str] = []
+            item_cands: Dict[int, List[str]] = {}
+            for mid, title, year, _ in missing:
+                c = []
+                if str(year).strip().isdigit():
+                    c.append(f"{title} ({year} film)")
+                c.append(f"{title} (film)")
+                c.append(str(title).strip())
+                item_cands[int(mid)] = c
+                cand_titles.extend(c)
+
+            thumbs_en = _batch_wiki_pageimages(list(dict.fromkeys(cand_titles)), host="en.wikipedia.org")
+            still_miss_items = []
+            for mid, title, year, genre in missing:
+                matched = None
+                for c in item_cands[int(mid)]:
+                    if c in thumbs_en:
+                        matched = thumbs_en[c]
+                        break
+                if matched:
+                    cache[str(mid)] = matched
+                else:
+                    still_miss_items.append((mid, title, year, genre))
+
+            # 3. Gentle search fallback only for remaining items (never cache empty on 429)
+            for mid, title, year, _ in still_miss_items[:12]:
+                found = _search_single_wiki_poster(str(title), str(year))
+                if found:
+                    cache[str(mid)] = found
+
         _save_cache(cache)
 
     return {
