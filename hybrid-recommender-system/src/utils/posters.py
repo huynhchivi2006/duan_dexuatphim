@@ -91,26 +91,41 @@ def _batch_wiki_pageimages(titles_list: List[str], host: str = "en.wikipedia.org
 
 
 def _search_single_wiki_poster(title: str, year: str) -> str | None:
-    """Gentle single-movie search fallback (EN then VI Wikipedia)."""
+    """Gentle exact-film-only search fallback (rejects actor biographies, flags, and SVGs)."""
+    bad_img = ("flag_of_", "clapperboard", ".svg", "press_conference")
+    person_kws = ("actor", "actress", "singer", "diễn viên", "ca sĩ", "nhạc sĩ", "politician")
     for host, q in [
-        ("en.wikipedia.org", f"{title} {year} film" if year.isdigit() else f"{title} film"),
-        ("vi.wikipedia.org", f"{title} phim"),
+        ("en.wikipedia.org", f"{title} ({year} film)" if year.isdigit() else f"{title} (film)"),
+        ("vi.wikipedia.org", f"{title} (phim)"),
     ]:
         try:
-            sr = requests.get(
+            resp = requests.get(
                 f"https://{host}/w/api.php",
-                params={"action": "query", "list": "search", "srsearch": q, "srlimit": 2, "format": "json"},
+                params={
+                    "action": "query",
+                    "prop": "pageimages|extracts",
+                    "exintro": 1,
+                    "explaintext": 1,
+                    "piprop": "thumbnail",
+                    "pithumbsize": 500,
+                    "redirects": 1,
+                    "titles": q,
+                    "format": "json",
+                },
                 headers=HEADERS,
-                timeout=6,
+                timeout=5,
             )
-            if sr.status_code != 200:
+            if resp.status_code != 200:
                 continue
-            hits = [h["title"] for h in sr.json().get("query", {}).get("search", [])]
-            if hits:
-                thumbs = _batch_wiki_pageimages(hits, host=host)
-                for h in hits:
-                    if h in thumbs:
-                        return thumbs[h]
+            for page in resp.json().get("query", {}).get("pages", {}).values():
+                extract = (page.get("extract") or "").lower()[:250]
+                thumb = (page.get("thumbnail") or {}).get("source", "")
+                if not thumb or any(b in thumb.lower() for b in bad_img):
+                    continue
+                if any(pk in extract for pk in person_kws) and "is a " in extract:
+                    continue
+                if any(fk in extract for fk in ("film", "movie", "phim", "anime")):
+                    return thumb
         except Exception:
             continue
     return None
