@@ -197,11 +197,12 @@ if section == "Phim":
     with m_f3:
         sort_by = st.selectbox("🔽 Sắp xếp", ["Phổ biến", "Điểm cao", "Mới nhất"])
 
-    # Reset page to 1 when filter/search/sort changes
+    # Reset page and exit detail view when filter/search/sort changes
     filter_sig = f"{sel_mcat}|{sel_genre}|{search_q.strip()}|{sort_by}|{rec_mode}"
     if st.session_state.get("last_movie_filter_sig") != filter_sig:
         st.session_state["last_movie_filter_sig"] = filter_sig
         st.session_state["movie_page"] = 1
+        st.session_state["selected_movie_detail"] = None
 
     def _on_pick_movie(title: str) -> None:
         st.session_state["selected_movie_detail"] = title
@@ -235,7 +236,7 @@ if section == "Phim":
                     (langs == "ja")
                     | (
                         filtered["genres_list"].apply(lambda gl: "Animation" in gl)
-                        & filtered["keywords_str"].str.contains("anime|japan", case=False, na=False)
+                        & filtered["keywords_str"].str.contains(r"\banime\b", case=False, regex=True, na=False)
                     )
                 ]
             elif sel_mcat == "🇺🇸 Phim Âu Mỹ":
@@ -258,7 +259,8 @@ if section == "Phim":
         if sort_by == "Phổ biến":
             filtered = filtered.sort_values("vote_count", ascending=False)
         elif sort_by == "Điểm cao":
-            filtered = filtered[filtered["vote_count"] >= 50].sort_values("vote_average", ascending=False)
+            high_vote = filtered[filtered["vote_count"] >= 50]
+            filtered = (high_vote if len(high_vote) >= 3 else filtered).sort_values("vote_average", ascending=False)
         else:
             filtered = filtered.sort_values("release_year", ascending=False)
 
