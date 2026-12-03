@@ -174,26 +174,46 @@ def _render_pagination(total_items: int, page_size: int, state_key: str, label: 
 
 
 if section == "Phim":
-    MOVIE_CATEGORIES = [
+    COUNTRY_OPTIONS = [
         "Tất cả",
-        "🇻🇳 Phim Việt Nam",
-        "🇰🇷 Phim Hàn Quốc",
-        "🇨🇳 Phim Trung Quốc",
-        "🇯🇵 Anime & Nhật Bản",
-        "🇺🇸 Phim Âu Mỹ",
-        "🇮🇳 Phim Ấn Độ",
-        "💕 Phim Tình Cảm",
-        "💥 Phim Hành Động",
-        "👻 Phim Kinh Dị",
-        "😂 Phim Hài Hước",
-        "🚀 Khoa Học Viễn Tưởng",
+        "🇻🇳 Việt Nam",
+        "🇰🇷 Hàn Quốc",
+        "🇨🇳 Trung Quốc",
+        "🇯🇵 Nhật Bản",
+        "🇺🇸🇬🇧 Âu Mỹ",
+        "🇮🇳 Ấn Độ",
     ]
-    all_genres = sorted({g for gl in movies_df["genres_list"] for g in gl})
-    m_f0, m_f1, m_f2, m_f3 = st.columns([1.4, 1.2, 1.4, 1.1])
+    GENRE_LABELS = {
+        "Tất cả": "Tất cả",
+        "Action": "💥 Hành động (Action)",
+        "Romance": "💕 Tình cảm (Romance)",
+        "Comedy": "😂 Hài hước (Comedy)",
+        "Horror": "👻 Kinh dị (Horror)",
+        "Science Fiction": "🚀 Khoa học viễn tưởng (Sci-Fi)",
+        "Animation": "🎨 Hoạt hình / Anime (Animation)",
+        "Adventure": "🗺️ Phiêu lưu (Adventure)",
+        "Drama": "🎭 Tâm lý / Chính kịch (Drama)",
+        "Fantasy": "✨ Giả tưởng (Fantasy)",
+        "Family": "👨‍👩‍👧 Gia đình (Family)",
+        "Crime": "🕵️ Tội phạm (Crime)",
+        "Mystery": "🔮 Bí ẩn (Mystery)",
+        "Thriller": "⚡ Giật gân (Thriller)",
+        "War": "⚔️ Chiến tranh (War)",
+        "History": "📜 Lịch sử (History)",
+        "Documentary": "🎥 Tài liệu (Documentary)",
+    }
+    present_genres = {g for gl in movies_df["genres_list"] for g in gl}
+    genre_keys = ["Tất cả"] + [k for k in GENRE_LABELS if k != "Tất cả" and k in present_genres]
+    for g in sorted(present_genres):
+        if g not in GENRE_LABELS:
+            GENRE_LABELS[g] = g
+            genre_keys.append(g)
+
+    m_f0, m_f1, m_f2, m_f3 = st.columns([1.3, 1.4, 1.3, 1.1])
     with m_f0:
-        sel_mcat = st.selectbox("📂 Danh mục phim", MOVIE_CATEGORIES)
+        sel_country = st.selectbox("🌍 Quốc gia", COUNTRY_OPTIONS)
     with m_f1:
-        sel_genre = st.selectbox("🎭 Thể loại", ["Tất cả"] + all_genres)
+        sel_genre = st.selectbox("🎭 Thể loại", genre_keys, format_func=lambda k: GENRE_LABELS.get(k, k))
     with m_f2:
         rec_mode = st.selectbox(
             "✨ Gợi ý",
@@ -203,7 +223,7 @@ if section == "Phim":
         sort_by = st.selectbox("🔽 Sắp xếp", ["Phổ biến", "Điểm cao", "Mới nhất"])
 
     # Reset page and exit detail view when filter/search/sort changes
-    filter_sig = f"{sel_mcat}|{sel_genre}|{search_q.strip()}|{sort_by}|{rec_mode}"
+    filter_sig = f"{sel_country}|{sel_genre}|{search_q.strip()}|{sort_by}|{rec_mode}"
     if st.session_state.get("last_movie_filter_sig") != filter_sig:
         st.session_state["last_movie_filter_sig"] = filter_sig
         st.session_state["movie_page"] = 1
@@ -228,40 +248,24 @@ if section == "Phim":
         filtered = movies_df.copy()
         if search_q.strip():
             filtered = filtered[filtered["title"].str.contains(search_q.strip(), case=False, na=False)]
-        if sel_mcat != "Tất cả":
+        if sel_country != "Tất cả":
             langs = (
                 filtered["original_language"].fillna("en")
                 if "original_language" in filtered.columns
                 else pd.Series("en", index=filtered.index)
             )
-            if sel_mcat == "🇻🇳 Phim Việt Nam":
+            if sel_country == "🇻🇳 Việt Nam":
                 filtered = filtered[langs == "vi"]
-            elif sel_mcat == "🇰🇷 Phim Hàn Quốc":
+            elif sel_country == "🇰🇷 Hàn Quốc":
                 filtered = filtered[langs == "ko"]
-            elif sel_mcat == "🇨🇳 Phim Trung Quốc":
+            elif sel_country == "🇨🇳 Trung Quốc":
                 filtered = filtered[langs.isin(["zh", "cn"])]
-            elif sel_mcat == "🇯🇵 Anime & Nhật Bản":
-                filtered = filtered[
-                    (langs == "ja")
-                    | (
-                        filtered["genres_list"].apply(lambda gl: "Animation" in gl)
-                        & filtered["keywords_str"].str.contains(r"\banime\b", case=False, regex=True, na=False)
-                    )
-                ]
-            elif sel_mcat == "🇺🇸 Phim Âu Mỹ":
-                filtered = filtered[langs.isin(["en", "fr", "de", "es", "it", "pt"])]
-            elif sel_mcat == "🇮🇳 Phim Ấn Độ":
+            elif sel_country == "🇯🇵 Nhật Bản":
+                filtered = filtered[langs == "ja"]
+            elif sel_country == "🇺🇸🇬🇧 Âu Mỹ":
+                filtered = filtered[langs.isin(["en", "fr", "de", "es", "it", "pt", "da", "sv", "nl", "ru"])]
+            elif sel_country == "🇮🇳 Ấn Độ":
                 filtered = filtered[langs == "hi"]
-            elif sel_mcat == "💕 Phim Tình Cảm":
-                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Romance" in gl)]
-            elif sel_mcat == "💥 Phim Hành Động":
-                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Action" in gl)]
-            elif sel_mcat == "👻 Phim Kinh Dị":
-                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Horror" in gl)]
-            elif sel_mcat == "😂 Phim Hài Hước":
-                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Comedy" in gl)]
-            elif sel_mcat == "🚀 Khoa Học Viễn Tưởng":
-                filtered = filtered[filtered["genres_list"].apply(lambda gl: "Science Fiction" in gl)]
         if sel_genre != "Tất cả":
             filtered = filtered[filtered["genres_list"].apply(lambda gl: sel_genre in gl)]
 
@@ -300,10 +304,10 @@ if section == "Phim":
             cur_page, _ = _get_current_page(len(filtered), page_size=page_size, state_key="movie_page")
 
             # Centered Luxury Intro Banner directly visible on the Home Page
-            if cur_page == 1 and sel_mcat == "Tất cả" and sel_genre == "Tất cả" and not search_q.strip():
+            if cur_page == 1 and sel_country == "Tất cả" and sel_genre == "Tất cả" and not search_q.strip():
                 render_about_page()
 
-            if (sel_mcat != "Tất cả" or sel_genre != "Tất cả") and len(filtered) > 0:
+            if (sel_country != "Tất cả" or sel_genre != "Tất cả") and len(filtered) > 0:
                 genre_indices = [movie_content.id_to_idx[int(mid)] for mid in filtered["movie_id"].head(50) if int(mid) in movie_content.id_to_idx]
                 if genre_indices:
                     sims = movie_content.similarity_vector_for_profile(genre_indices[:15], method="Sentence Embeddings")
@@ -311,8 +315,8 @@ if section == "Phim":
                     quality = (movies_df["vote_average"].to_numpy() / 10.0) * np.log1p(movies_df["vote_count"].to_numpy()) / 10.0
                     genre_score = np.where(valid_mask, 0.55 * sims + 0.45 * quality, -np.inf)
                     rec_genre_idx = genre_score.argsort()[::-1][:4]
-                    cat_label = sel_mcat if sel_mcat != "Tất cả" else sel_genre
-                    st.markdown(f"#### ✨ Đề xuất nổi bật cho **{cat_label}**")
+                    parts = [p for p in [sel_country if sel_country != "Tất cả" else "", GENRE_LABELS.get(sel_genre, sel_genre) if sel_genre != "Tất cả" else ""] if p]
+                    st.markdown(f"#### ✨ Đề xuất nổi bật cho **{' • '.join(parts)}**")
                     render_cinemate_showcase(movies_df.iloc[rec_genre_idx], key_prefix="cine_genre_rec", featured_first_row=False, on_select_movie=_on_pick_movie)
                     st.divider()
 
