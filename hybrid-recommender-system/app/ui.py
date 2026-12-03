@@ -302,57 +302,20 @@ def render_movie_detail(
         st.markdown(f"[🔎 Tìm trailer trên YouTube cho **{html.escape(title_raw)}**]({fb_url})")
 
 
-def render_about_page(movies_count: int, products_count: int) -> None:
-    """Render the Luxury 'Giới thiệu' (About & Architecture) page."""
-    hero_about = (
-        '<div style="background:linear-gradient(145deg,rgba(25,30,42,0.95),rgba(10,12,18,0.98));'
-        'border:1px solid rgba(212,175,55,0.35);border-radius:20px;padding:30px 34px;margin-bottom:20px;'
-        'box-shadow:0 20px 50px rgba(0,0,0,0.55);">'
-        '<div style="font-size:0.72rem;letter-spacing:0.25em;color:#d4af37;text-transform:uppercase;font-weight:700;margin-bottom:8px;">'
-        '✦ INTELLIGENT HYBRID RECOMMENDER SYSTEM</div>'
-        '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:2.1rem;font-weight:700;color:#ffffff;margin-bottom:10px;">'
+def render_about_page(movies_count: int = 0, products_count: int = 0) -> None:
+    """Render a clean, minimal Luxury Intro banner directly on the Home page (Name + Purpose only)."""
+    intro_html = (
+        '<div style="background:linear-gradient(135deg,rgba(24,29,41,0.92),rgba(10,12,18,0.96));'
+        'border:1px solid rgba(212,175,55,0.28);border-radius:16px;padding:18px 24px;margin-bottom:14px;'
+        'box-shadow:0 12px 32px rgba(0,0,0,0.42);">'
+        '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.45rem;font-weight:700;color:#f5d061;margin-bottom:6px;">'
         'CINEMATE &amp; SMART SHOP</div>'
-        '<div style="font-size:0.96rem;color:#d1d5db;line-height:1.65;max-width:860px;">'
-        'Nền tảng gợi ý phim và sản phẩm công nghệ thông minh, kết hợp sức mạnh của '
-        '<strong style="color:#f5d061;">Xử lý ngôn ngữ tự nhiên (Sentence Embeddings)</strong>, '
-        '<strong style="color:#f5d061;">Phân cụm K-Means</strong> và '
-        '<strong style="color:#f5d061;">Lọc cộng tác (SVD Matrix Factorization)</strong> '
-        'trên dữ liệu thực tế từ TMDB 5000, MovieLens và Amazon Reviews 2023.'
+        '<div style="font-size:0.92rem;color:#e5e7eb;line-height:1.55;">'
+        'Nền tảng gợi ý phim điện ảnh và sản phẩm công nghệ thông minh dựa trên sở thích người dùng, '
+        'giúp bạn dễ dàng tìm kiếm, xem thông tin chi tiết, trailer và khám phá những nội dung tương tự phù hợp nhất.'
         '</div></div>'
     )
-    st.markdown(hero_about, unsafe_allow_html=True)
-
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Kho Phim TMDB", f"{movies_count:,}")
-    c2.metric("Sản phẩm Điện tử", f"{products_count:,}")
-    c3.metric("Thuật toán AI", "5 + Hybrid")
-    c4.metric("Đánh giá MovieLens", "70,182")
-
-    st.divider()
-    col_l, col_r = st.columns(2)
-    with col_l:
-        st.markdown(
-            """
-### 🧠 Các thuật toán được triển khai
-1. **Nhóm kinh điển (Baseline):**
-   - `CountVectorizer + Cosine Similarity`
-   - `TF-IDF + Cosine Similarity`
-   - `TF-IDF + TruncatedSVD` (giảm chiều không gian latent)
-2. **Nhóm hiện đại (Advanced & Hybrid):**
-   - `Sentence Transformers (all-MiniLM-L6-v2)` mã hóa ngữ nghĩa sâu 384 chiều
-   - `K-Means Clustering` phân nhóm nội dung + xếp hạng trong cụm
-   - `Collaborative Filtering (SVD)` + `Hybrid Weighted Ranking`
-"""
-        )
-    with col_r:
-        st.markdown(
-            """
-### 🎬 Hướng dẫn trải nghiệm nhanh
-- **Khám phá & Trailer:** Bấm **`▶ Xem chi tiết`** trên bất kỳ phim nào để xem thông tin đạo diễn, diễn viên, tóm tắt tiếng Việt, **Trailer chính thức** và các phim tương tự.
-- **Cá nhân hóa:** Bấm **`♡`** để lưu phim yêu thích, hệ thống tự động gợi ý danh sách tương tự theo ngữ nghĩa.
-- **Phân quyền tài khoản:** Khách xem tự do không cần đăng nhập; tài khoản **`admin / admin123`** mở thêm tab **`Thực nghiệm`** và **`Quản lý kho`**.
-"""
-        )
+    st.markdown(intro_html, unsafe_allow_html=True)
 
 
 def render_cinemate_showcase(

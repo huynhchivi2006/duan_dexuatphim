@@ -237,10 +237,9 @@ if section == "Phim":
             page_size = 9
             cur_page, _ = _get_current_page(len(filtered), page_size=page_size, state_key="movie_page")
 
-            # Compact Luxury Intro Banner right on the Home Page
+            # Minimal Luxury Intro directly visible on the Home Page
             if cur_page == 1 and sel_genre == "Tất cả" and not search_q.strip():
-                with st.expander("✨ Giới thiệu hệ thống CINEMATE & SMART SHOP (Intelligent Hybrid Recommender)", expanded=False):
-                    render_about_page(len(movies_df), len(elec_items))
+                render_about_page()
 
             if sel_genre != "Tất cả" and len(filtered) > 0:
                 genre_indices = [movie_content.id_to_idx[int(mid)] for mid in filtered["movie_id"].head(50) if int(mid) in movie_content.id_to_idx]
