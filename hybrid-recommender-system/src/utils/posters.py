@@ -51,8 +51,9 @@ def make_fallback_poster_svg(title: str, year: str = "", genre: str = "") -> str
 
 
 def _batch_wiki_pageimages(titles_list: List[str], host: str = "en.wikipedia.org") -> Dict[str, str]:
-    """Fetch thumbnails for up to 50 Wikipedia page titles in ONE HTTP request."""
+    """Fetch portrait/poster thumbnails for up to 40 Wikipedia titles in ONE HTTP request."""
     found: Dict[str, str] = {}
+    bad_img = ("flag_of_", "clapperboard", ".svg", "press_conference", ".webm.jpg", "lyhung")
     if not titles_list:
         return found
     for i in range(0, len(titles_list), 40):
@@ -75,28 +76,33 @@ def _batch_wiki_pageimages(titles_list: List[str], host: str = "en.wikipedia.org
             if resp.status_code != 200:
                 continue
             data = resp.json().get("query", {})
-            # Map normalized/redirected titles back to original requested title
             norm_map = {n["to"]: n["from"] for n in data.get("normalized", [])}
             redir_map = {r["to"]: norm_map.get(r["from"], r["from"]) for r in data.get("redirects", [])}
             for page in data.get("pages", {}).values():
-                thumb = (page.get("thumbnail") or {}).get("source")
-                if thumb:
-                    ptitle = page.get("title", "")
-                    orig = redir_map.get(ptitle, norm_map.get(ptitle, ptitle))
-                    found[orig] = thumb
-                    found[ptitle] = thumb
+                tinfo = page.get("thumbnail") or {}
+                thumb = tinfo.get("source", "")
+                w, h = int(tinfo.get("width", 0)), int(tinfo.get("height", 0))
+                if not thumb or any(b in thumb.lower() for b in bad_img):
+                    continue
+                if w > 0 and h > 0 and w > h * 1.15:
+                    continue
+                ptitle = page.get("title", "")
+                orig = redir_map.get(ptitle, norm_map.get(ptitle, ptitle))
+                found[orig] = thumb
+                found[ptitle] = thumb
         except Exception:
             continue
     return found
 
 
 def _search_single_wiki_poster(title: str, year: str) -> str | None:
-    """Gentle exact-film-only search fallback (rejects actor biographies, flags, and SVGs)."""
-    bad_img = ("flag_of_", "clapperboard", ".svg", "press_conference")
+    """Gentle exact-film-only search fallback (rejects actor biographies, landscape frames, flags, and SVGs)."""
+    bad_img = ("flag_of_", "clapperboard", ".svg", "press_conference", ".webm.jpg", "lyhung")
     person_kws = ("actor", "actress", "singer", "diễn viên", "ca sĩ", "nhạc sĩ", "politician")
     for host, q in [
         ("en.wikipedia.org", f"{title} ({year} film)" if year.isdigit() else f"{title} (film)"),
         ("vi.wikipedia.org", f"{title} (phim)"),
+        ("vi.wikipedia.org", f"{title} (phim {year})" if year.isdigit() else title),
     ]:
         try:
             resp = requests.get(
@@ -119,8 +125,12 @@ def _search_single_wiki_poster(title: str, year: str) -> str | None:
                 continue
             for page in resp.json().get("query", {}).get("pages", {}).values():
                 extract = (page.get("extract") or "").lower()[:250]
-                thumb = (page.get("thumbnail") or {}).get("source", "")
+                tinfo = page.get("thumbnail") or {}
+                thumb = tinfo.get("source", "")
+                w, h = int(tinfo.get("width", 0)), int(tinfo.get("height", 0))
                 if not thumb or any(b in thumb.lower() for b in bad_img):
+                    continue
+                if w > 0 and h > 0 and w > h * 1.15:
                     continue
                 if any(pk in extract for pk in person_kws) and "is a " in extract:
                     continue
