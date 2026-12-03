@@ -19,6 +19,14 @@ from app.ui import (
     render_shop_grid,
 )
 from src.utils.auth import authenticate_user, get_user_favorites, has_permission, init_db, register_user
+from src.utils.catalog_manager import (
+    add_movie,
+    add_product,
+    delete_movie,
+    delete_product,
+    update_movie,
+    update_product,
+)
 
 st.set_page_config(page_title="Cinemate", page_icon="🎬", layout="wide")
 inject_cinemate_css()
@@ -56,6 +64,8 @@ with top_mid:
     menu_options = ["Phim", "Đồ điện tử"]
     if has_permission(current_role, "view_experiments"):
         menu_options.append("Thực nghiệm")
+    if has_permission(current_role, "manage_catalog"):
+        menu_options.append("Quản lý kho")
     if st.session_state.get("nav_section") not in menu_options:
         st.session_state["nav_section"] = "Phim"
     section = st.radio(
@@ -314,7 +324,7 @@ elif section == "Đồ điện tử":
         render_shop_grid(page_elec, cols_per_row=3, key_prefix=f"shop_p{cur_epage}", on_select_item=_on_pick_item)
         _render_pagination(len(filtered_p), page_size=9, state_key="elec_page", label="sản phẩm")
 
-else:
+elif section == "Thực nghiệm" and has_permission(current_role, "view_experiments"):
     import pandas as pd
     import plotly.express as px
 
@@ -351,3 +361,118 @@ else:
         "Title": movies_df["title"],
     })
     st.plotly_chart(px.scatter(plot_df, x="PCA_1", y="PCA_2", color="Cluster", hover_data=["Title"], opacity=0.72, height=480), width="stretch")
+
+elif section == "Quản lý kho" and has_permission(current_role, "manage_catalog"):
+    st.markdown("### ⚙️ Quản lý kho Phim & Sản phẩm (Quyền Admin)")
+    mgmt_domain = st.radio("Chọn kho dữ liệu", ["🎬 Quản lý Phim", "🛍️ Quản lý Sản phẩm"], horizontal=True)
+
+    if mgmt_domain == "🎬 Quản lý Phim":
+        tab_add, tab_edit, tab_del = st.tabs(["➕ Thêm phim", "✏️ Sửa phim", "🗑️ Xóa phim"])
+        all_g = sorted({g for gl in movies_df["genres_list"] for g in gl})
+
+        with tab_add:
+            with st.form("add_movie_form"):
+                a_title = st.text_input("Tên phim *")
+                c1, c2, c3 = st.columns(3)
+                a_year = c1.text_input("Năm phát hành", value="2025")
+                a_vote = c2.number_input("Điểm TMDB (0–10)", 0.0, 10.0, 8.0, 0.1)
+                a_dir = c3.text_input("Đạo diễn")
+                a_genres = st.multiselect("Thể loại", all_g, default=["Action"] if "Action" in all_g else [])
+                a_cast = st.text_input("Diễn viên chính (cách nhau bởi dấu phẩy)")
+                a_kw = st.text_input("Từ khóa (cách nhau bởi dấu phẩy)")
+                a_poster = st.text_input("URL Poster (tùy chọn)")
+                a_ov = st.text_area("Mô tả cốt truyện *")
+                if st.form_submit_button("➕ Thêm phim mới", width="stretch"):
+                    if not a_title.strip() or not a_ov.strip():
+                        st.error("Vui lòng nhập Tên phim và Mô tả.")
+                    else:
+                        new_mid = add_movie(a_title, a_genres, a_ov, a_dir, a_cast, a_kw, a_year, a_vote, a_poster)
+                        st.cache_data.clear()
+                        st.cache_resource.clear()
+                        st.success(f"Đã thêm phim '{a_title}' (ID={new_mid})!")
+                        st.rerun()
+
+        with tab_edit:
+            m_titles = movies_df["title"].tolist()
+            sel_edit_m = st.selectbox("Chọn phim cần sửa", m_titles, key="edit_m_sel")
+            m_row = movies_df[movies_df["title"] == sel_edit_m].iloc[0]
+            with st.form("edit_movie_form"):
+                e_title = st.text_input("Tên phim", value=str(m_row["title"]))
+                c1, c2, c3 = st.columns(3)
+                e_year = c1.text_input("Năm phát hành", value=str(m_row["release_year"]))
+                e_vote = c2.number_input("Điểm TMDB", 0.0, 10.0, float(m_row["vote_average"]), 0.1)
+                e_dir = c3.text_input("Đạo diễn", value=str(m_row["director"]))
+                cur_g = [g for g in list(m_row["genres_list"]) if g in all_g]
+                e_genres = st.multiselect("Thể loại", all_g, default=cur_g)
+                e_cast = st.text_input("Diễn viên chính", value=str(m_row["cast_str"]))
+                e_ov = st.text_area("Mô tả cốt truyện", value=str(m_row["overview"]))
+                if st.form_submit_button("💾 Lưu thay đổi", width="stretch"):
+                    update_movie(int(m_row["movie_id"]), e_title, e_genres, e_ov, e_dir, e_cast, e_year, e_vote)
+                    st.cache_data.clear()
+                    st.cache_resource.clear()
+                    st.success(f"Đã cập nhật phim '{e_title}'!")
+                    st.rerun()
+
+        with tab_del:
+            del_m = st.selectbox("Chọn phim cần xóa", movies_df["title"].tolist(), key="del_m_sel")
+            d_row = movies_df[movies_df["title"] == del_m].iloc[0]
+            st.warning(f"Bạn sắp xóa phim **{d_row['title']}** (ID: `{d_row['movie_id']}`).")
+            if st.button("🗑️ Xác nhận xóa phim", key="btn_del_movie"):
+                delete_movie(int(d_row["movie_id"]))
+                st.cache_data.clear()
+                st.cache_resource.clear()
+                st.success(f"Đã xóa phim '{d_row['title']}'!")
+                st.rerun()
+
+    else:
+        tab_padd, tab_pedit, tab_pdel = st.tabs(["➕ Thêm sản phẩm", "✏️ Sửa sản phẩm", "🗑️ Xóa sản phẩm"])
+
+        with tab_padd:
+            with st.form("add_prod_form"):
+                p_title = st.text_input("Tên sản phẩm *")
+                c1, c2, c3 = st.columns(3)
+                p_brand = c1.text_input("Thương hiệu", value="Sony")
+                p_price = c2.text_input("Giá bán", value="$49.99")
+                p_rate = c3.number_input("Điểm đánh giá (0–5)", 0.0, 5.0, 4.8, 0.1)
+                p_cat = st.text_input("Danh mục", value="Electronics, Headphones")
+                p_img = st.text_input("URL Hình ảnh (tùy chọn)")
+                p_desc = st.text_area("Mô tả sản phẩm *")
+                if st.form_submit_button("➕ Thêm sản phẩm mới", width="stretch"):
+                    if not p_title.strip() or not p_desc.strip():
+                        st.error("Vui lòng nhập Tên sản phẩm và Mô tả.")
+                    else:
+                        new_pid = add_product(p_title, p_brand, p_cat, p_price, p_rate, p_desc, p_img)
+                        st.cache_data.clear()
+                        st.cache_resource.clear()
+                        st.success(f"Đã thêm sản phẩm '{p_title}' (ID={new_pid})!")
+                        st.rerun()
+
+        with tab_pedit:
+            p_titles = elec_items["title"].tolist()
+            sel_edit_p = st.selectbox("Chọn sản phẩm cần sửa", p_titles, key="edit_p_sel")
+            p_row = elec_items[elec_items["title"] == sel_edit_p].iloc[0]
+            with st.form("edit_prod_form"):
+                ep_title = st.text_input("Tên sản phẩm", value=str(p_row["title"]))
+                c1, c2, c3 = st.columns(3)
+                ep_brand = c1.text_input("Thương hiệu", value=str(p_row["brand"]))
+                ep_price = c2.text_input("Giá bán", value=str(p_row["price"]))
+                ep_rate = c3.number_input("Điểm đánh giá", 0.0, 5.0, float(p_row["average_rating"]), 0.1)
+                ep_img = st.text_input("URL Hình ảnh", value=str(p_row["image_url"]))
+                ep_desc = st.text_area("Mô tả sản phẩm", value=str(p_row["description"]))
+                if st.form_submit_button("💾 Lưu thay đổi", width="stretch"):
+                    update_product(str(p_row["item_id"]), ep_title, ep_brand, ep_price, ep_rate, ep_desc, ep_img)
+                    st.cache_data.clear()
+                    st.cache_resource.clear()
+                    st.success(f"Đã cập nhật sản phẩm '{ep_title}'!")
+                    st.rerun()
+
+        with tab_pdel:
+            del_p = st.selectbox("Chọn sản phẩm cần xóa", elec_items["title"].tolist(), key="del_p_sel")
+            dp_row = elec_items[elec_items["title"] == del_p].iloc[0]
+            st.warning(f"Bạn sắp xóa sản phẩm **{dp_row['title']}** (ID: `{dp_row['item_id']}`).")
+            if st.button("🗑️ Xác nhận xóa sản phẩm", key="btn_del_prod"):
+                delete_product(str(dp_row["item_id"]))
+                st.cache_data.clear()
+                st.cache_resource.clear()
+                st.success(f"Đã xóa sản phẩm '{dp_row['title']}'!")
+                st.rerun()

@@ -16,7 +16,7 @@ DB_PATH = PROJECT_ROOT / "data" / "processed" / "users.db"
 ROLE_PERMISSIONS = {
     "guest": {"browse", "detail", "recommend", "trailer"},
     "member": {"browse", "detail", "recommend", "trailer", "save_favorites"},
-    "admin": {"browse", "detail", "recommend", "trailer", "save_favorites", "view_experiments"},
+    "admin": {"browse", "detail", "recommend", "trailer", "save_favorites", "view_experiments", "manage_catalog"},
 }
 
 

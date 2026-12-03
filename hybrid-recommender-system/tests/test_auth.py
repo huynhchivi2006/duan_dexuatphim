@@ -18,8 +18,11 @@ def test_auth_and_rbac(tmp_path: Path, monkeypatch):
     admin = auth.authenticate_user("admin", "admin123")
     assert admin is not None and admin["role"] == "admin"
     assert auth.has_permission("admin", "view_experiments") is True
+    assert auth.has_permission("admin", "manage_catalog") is True
     assert auth.has_permission("member", "view_experiments") is False
+    assert auth.has_permission("member", "manage_catalog") is False
     assert auth.has_permission("guest", "save_favorites") is False
+    assert auth.has_permission("guest", "manage_catalog") is False
     assert auth.has_permission("guest", "browse") is True
 
     # Register new member
