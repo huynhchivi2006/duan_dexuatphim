@@ -120,6 +120,9 @@ with top_auth:
                     else:
                         st.error(msg)
 
+if st.session_state.get("auth_warning"):
+    st.warning(st.session_state.pop("auth_warning"))
+
 
 def _get_current_page(total_items: int, page_size: int, state_key: str) -> tuple[int, int]:
     """Clamp and return (current_page, total_pages) before slicing."""
@@ -279,13 +282,18 @@ if section == "Phim":
             rec_idx, _ = movie_content.recommend_similar(int(idx), method="Sentence Embeddings", top_k=12)
             render_cinemate_showcase(movies_df.iloc[rec_idx], key_prefix="cine_last", featured_first_row=False, on_select_movie=_on_pick_movie)
 
-        elif rec_mode == "Theo phim yêu thích" and favs:
-            st.markdown("#### ❤️ Gợi ý theo phim yêu thích")
-            liked_idx = [movie_content.items_df[movie_content.items_df["title"] == t].index[0] for t in favs if t in movie_content.items_df["title"].values]
-            sims = movie_content.similarity_vector_for_profile(liked_idx, method="Sentence Embeddings")
-            sims[liked_idx] = -1.0
-            top_idx = sims.argsort()[::-1][:12]
-            render_cinemate_showcase(movies_df.iloc[top_idx], key_prefix="cine_fav", featured_first_row=False, on_select_movie=_on_pick_movie)
+        elif rec_mode == "Theo phim yêu thích":
+            if not has_permission(current_role, "save_favorites"):
+                st.info("🔒 Vui lòng **Đăng nhập** hoặc **Đăng ký tài khoản** ở góc trên bên phải để lưu và xem gợi ý theo phim yêu thích.")
+            elif not favs:
+                st.info("❤️ Bạn chưa thích phim nào. Hãy bấm nút **♡** trên phim bạn yêu thích để hệ thống gợi ý!")
+            else:
+                st.markdown("#### ❤️ Gợi ý theo phim yêu thích")
+                liked_idx = [movie_content.items_df[movie_content.items_df["title"] == t].index[0] for t in favs if t in movie_content.items_df["title"].values]
+                sims = movie_content.similarity_vector_for_profile(liked_idx, method="Sentence Embeddings")
+                sims[liked_idx] = -1.0
+                top_idx = sims.argsort()[::-1][:12]
+                render_cinemate_showcase(movies_df.iloc[top_idx], key_prefix="cine_fav", featured_first_row=False, on_select_movie=_on_pick_movie)
 
         else:
             page_size = 12

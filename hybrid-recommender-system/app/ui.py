@@ -5,7 +5,7 @@ from typing import Callable, List
 import pandas as pd
 import streamlit as st
 
-from src.utils.auth import save_user_favorites
+from src.utils.auth import has_permission, save_user_favorites
 from src.utils.posters import get_posters_batch, make_fallback_poster_svg
 from src.utils.trailers import get_trailer_url, get_youtube_search_fallback
 from src.utils.translator import translate_overviews_batch
@@ -113,15 +113,32 @@ def inject_cinemate_css() -> None:
 
 
 def _toggle_favorite(title_raw: str) -> None:
+    user = st.session_state.get("auth_user")
+    role = user["role"] if user else "guest"
+    if not user or not has_permission(role, "save_favorites"):
+        st.session_state["auth_warning"] = "🔒 Vui lòng **Đăng nhập** hoặc **Đăng ký tài khoản** (nút **👤 Đăng nhập** góc trên bên phải) để lưu phim vào danh sách yêu thích!"
+        return
     if "fav_movies" not in st.session_state:
         st.session_state["fav_movies"] = []
     if title_raw in st.session_state["fav_movies"]:
         st.session_state["fav_movies"].remove(title_raw)
     else:
         st.session_state["fav_movies"].append(title_raw)
+    save_user_favorites(user["username"], st.session_state["fav_movies"])
+
+
+def _toggle_product_favorite(iid: str) -> None:
     user = st.session_state.get("auth_user")
-    if user:
-        save_user_favorites(user["username"], st.session_state["fav_movies"])
+    role = user["role"] if user else "guest"
+    if not user or not has_permission(role, "save_favorites"):
+        st.session_state["auth_warning"] = "🔒 Vui lòng **Đăng nhập** hoặc **Đăng ký tài khoản** (nút **👤 Đăng nhập** góc trên bên phải) để lưu sản phẩm yêu thích!"
+        return
+    if "fav_products" not in st.session_state:
+        st.session_state["fav_products"] = []
+    if iid in st.session_state["fav_products"]:
+        st.session_state["fav_products"].remove(iid)
+    else:
+        st.session_state["fav_products"].append(iid)
 
 
 def _render_premiere_hero(
@@ -436,10 +453,7 @@ def render_shop_grid(
                 with b2:
                     is_fav_p = iid in st.session_state["fav_products"]
                     if st.button("❤️" if is_fav_p else "♡", key=f"{key_prefix}_pfav_{iid}_{start}_{idx}", width="stretch"):
-                        if is_fav_p:
-                            st.session_state["fav_products"].remove(iid)
-                        else:
-                            st.session_state["fav_products"].append(iid)
+                        _toggle_product_favorite(iid)
                         st.rerun()
 
 
@@ -471,10 +485,7 @@ def render_product_detail(row: pd.Series, on_back: Callable[[], None]) -> None:
     with b_fav:
         is_fav = iid in st.session_state["fav_products"]
         if st.button("❤️ Đã lưu" if is_fav else "♡ Lưu sản phẩm", key=f"pdetail_fav_{iid}", width="stretch"):
-            if is_fav:
-                st.session_state["fav_products"].remove(iid)
-            else:
-                st.session_state["fav_products"].append(iid)
+            _toggle_product_favorite(iid)
             st.rerun()
 
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
