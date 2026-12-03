@@ -13,11 +13,13 @@ if str(PROJECT_ROOT) not in sys.path:
 from app.loader import load_benchmarks, load_domain_data, load_domain_models
 from app.ui import (
     inject_cinemate_css,
+    render_about_page,
     render_cinemate_showcase,
     render_movie_detail,
     render_product_detail,
     render_shop_grid,
 )
+from src.utils.streaming import is_public_domain
 from src.utils.auth import authenticate_user, get_user_favorites, has_permission, init_db, register_user
 from src.utils.catalog_manager import (
     add_movie,
@@ -61,7 +63,7 @@ with top_left:
         unsafe_allow_html=True,
     )
 with top_mid:
-    menu_options = ["Phim", "Đồ điện tử"]
+    menu_options = ["Phim", "Đồ điện tử", "Giới thiệu"]
     if has_permission(current_role, "view_experiments"):
         menu_options.append("Thực nghiệm")
     if has_permission(current_role, "manage_catalog"):
@@ -174,7 +176,7 @@ if section == "Phim":
         sel_genre = st.selectbox("Thể loại", ["Tất cả"] + all_genres)
         rec_mode = st.radio(
             "Gợi ý",
-            ["Tất cả", "Theo phim vừa xem", "Theo phim yêu thích"],
+            ["Tất cả", "🎞️ Phim miễn phí (Xem ngay)", "Theo phim vừa xem", "Theo phim yêu thích"],
         )
         sort_by = st.selectbox("Sắp xếp", ["Phổ biến", "Điểm cao", "Mới nhất"])
 
@@ -216,7 +218,12 @@ if section == "Phim":
         active_title = st.session_state.get("active_movie_title")
         favs = st.session_state.get("fav_movies", [])
 
-        if rec_mode == "Theo phim vừa xem" and active_title:
+        if rec_mode == "🎞️ Phim miễn phí (Xem ngay)":
+            st.markdown("#### 🎞️ Kho Phim Chiếu Miễn Phí (Public Domain — Bấm 'Xem chi tiết' để phát trọn bộ)")
+            free_df = movies_df[movies_df["title"].apply(is_public_domain)].sort_values("vote_average", ascending=False)
+            render_cinemate_showcase(free_df, key_prefix="cine_free", featured_first_row=False, on_select_movie=_on_pick_movie)
+
+        elif rec_mode == "Theo phim vừa xem" and active_title:
             st.markdown(f"#### ✨ Gợi ý theo phim vừa xem: **{active_title}**")
             idx = movie_content.items_df[movie_content.items_df["title"] == active_title].index[0]
             rec_idx, _ = movie_content.recommend_similar(int(idx), method="Sentence Embeddings", top_k=11)
@@ -323,6 +330,9 @@ elif section == "Đồ điện tử":
 
         render_shop_grid(page_elec, cols_per_row=3, key_prefix=f"shop_p{cur_epage}", on_select_item=_on_pick_item)
         _render_pagination(len(filtered_p), page_size=9, state_key="elec_page", label="sản phẩm")
+
+elif section == "Giới thiệu":
+    render_about_page(len(movies_df), len(elec_items))
 
 elif section == "Thực nghiệm" and has_permission(current_role, "view_experiments"):
     import pandas as pd

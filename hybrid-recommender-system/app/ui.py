@@ -4,9 +4,11 @@ import html
 from typing import Callable, List
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from src.utils.auth import save_user_favorites
 from src.utils.posters import get_posters_batch, make_fallback_poster_svg
+from src.utils.streaming import get_full_movie_embed, get_legal_watch_links, is_public_domain
 from src.utils.trailers import get_trailer_url, get_youtube_search_fallback
 from src.utils.translator import translate_overviews_batch
 
@@ -189,6 +191,12 @@ def _render_single_movie_card(
     vote = float(row.get("vote_average", 0.0))
 
     with col:
+        free_badge = (
+            '<div style="position:absolute;left:10px;bottom:10px;background:rgba(16,185,129,0.92);color:#06281e;'
+            'padding:3px 9px;border-radius:999px;font-size:0.65rem;font-weight:800;letter-spacing:0.06em;">▶ XEM TRỌN BỘ</div>'
+            if is_public_domain(title_raw)
+            else ""
+        )
         card_html = (
             f'<div class="cine-card">'
             f'<div class="cine-poster-wrap">'
@@ -196,6 +204,7 @@ def _render_single_movie_card(
             f'<div class="cine-vignette"></div>'
             f'<div class="cine-genre-tag">{genre_esc}</div>'
             f'<div class="cine-rating-pill"><span>★</span> {vote:.1f}</div>'
+            f'{free_badge}'
             f'</div>'
             f'<div class="cine-body">'
             f'<div class="cine-title" title="{title_esc}">{title_esc}</div>'
@@ -293,15 +302,89 @@ def render_movie_detail(
         st.markdown(detail_html, unsafe_allow_html=True)
 
     st.markdown("<div style='height:16px;'></div>", unsafe_allow_html=True)
+    embed_url = get_full_movie_embed(title_raw)
     trailer_url = get_trailer_url(mid, title_raw, str(row.get("release_year", "")))
-    st.markdown("#### 🎥 Trailer chính thức")
-    if trailer_url:
-        v_col, _ = st.columns([1.8, 1])
-        with v_col:
-            st.video(trailer_url)
-    else:
-        fb_url = get_youtube_search_fallback(title_raw, str(row.get("release_year", "")))
-        st.markdown(f"[🔎 Tìm trailer trên YouTube cho **{html.escape(title_raw)}**]({fb_url})")
+
+    tab_watch, tab_trailer = st.tabs(["🎬 Xem Phim Trọn Bộ", "🎥 Trailer Chính Thức"])
+    with tab_watch:
+        if embed_url:
+            st.success("🎞️ Phim thuộc **Public Domain (Miễn phí bản quyền)** — đang phát trực tiếp bản đầy đủ từ Internet Archive:")
+            components.iframe(embed_url, height=520)
+        else:
+            st.info(
+                "🔒 Bộ phim này thuộc bản quyền thương mại nên không phát lậu trực tiếp trên web. "
+                "Bạn có thể xem **Trailer chính thức** bên dưới hoặc tìm nguồn chiếu bản quyền hợp pháp:"
+            )
+            links = get_legal_watch_links(title_raw, str(row.get("release_year", "")))
+            l_cols = st.columns(len(links))
+            for idx_l, (site_name, site_url) in enumerate(links.items()):
+                l_cols[idx_l].markdown(f"[🌐 Xem bản quyền trên **{site_name}**]({site_url})")
+            if trailer_url:
+                v_col, _ = st.columns([1.8, 1])
+                with v_col:
+                    st.video(trailer_url)
+
+    with tab_trailer:
+        if trailer_url:
+            v_col, _ = st.columns([1.8, 1])
+            with v_col:
+                st.video(trailer_url)
+        else:
+            fb_url = get_youtube_search_fallback(title_raw, str(row.get("release_year", "")))
+            st.markdown(f"[🔎 Tìm trailer trên YouTube cho **{html.escape(title_raw)}**]({fb_url})")
+
+
+def render_about_page(movies_count: int, products_count: int) -> None:
+    """Render the Luxury 'Giới thiệu' (About & Architecture) page."""
+    hero_about = (
+        '<div style="background:linear-gradient(145deg,rgba(25,30,42,0.95),rgba(10,12,18,0.98));'
+        'border:1px solid rgba(212,175,55,0.35);border-radius:20px;padding:30px 34px;margin-bottom:20px;'
+        'box-shadow:0 20px 50px rgba(0,0,0,0.55);">'
+        '<div style="font-size:0.72rem;letter-spacing:0.25em;color:#d4af37;text-transform:uppercase;font-weight:700;margin-bottom:8px;">'
+        '✦ INTELLIGENT HYBRID RECOMMENDER SYSTEM</div>'
+        '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:2.1rem;font-weight:700;color:#ffffff;margin-bottom:10px;">'
+        'CINEMATE &amp; SMART SHOP</div>'
+        '<div style="font-size:0.96rem;color:#d1d5db;line-height:1.65;max-width:860px;">'
+        'Nền tảng gợi ý phim và sản phẩm công nghệ thông minh, kết hợp sức mạnh của '
+        '<strong style="color:#f5d061;">Xử lý ngôn ngữ tự nhiên (Sentence Embeddings)</strong>, '
+        '<strong style="color:#f5d061;">Phân cụm K-Means</strong> và '
+        '<strong style="color:#f5d061;">Lọc cộng tác (SVD Matrix Factorization)</strong> '
+        'trên dữ liệu thực tế từ TMDB 5000, MovieLens và Amazon Reviews 2023.'
+        '</div></div>'
+    )
+    st.markdown(hero_about, unsafe_allow_html=True)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Kho Phim TMDB", f"{movies_count:,}")
+    c2.metric("Sản phẩm Điện tử", f"{products_count:,}")
+    c3.metric("Thuật toán AI", "5 + Hybrid")
+    c4.metric("Phim Public Domain", "6 phim xem trọn bộ")
+
+    st.divider()
+    col_l, col_r = st.columns(2)
+    with col_l:
+        st.markdown(
+            """
+### 🧠 Các thuật toán được triển khai
+1. **Nhóm kinh điển (Baseline):**
+   - `CountVectorizer + Cosine Similarity`
+   - `TF-IDF + Cosine Similarity`
+   - `TF-IDF + TruncatedSVD` (giảm chiều không gian latent)
+2. **Nhóm hiện đại (Advanced & Hybrid):**
+   - `Sentence Transformers (all-MiniLM-L6-v2)` mã hóa ngữ nghĩa sâu 384 chiều
+   - `K-Means Clustering` phân nhóm nội dung + xếp hạng trong cụm
+   - `Collaborative Filtering (SVD)` + `Hybrid Weighted Ranking`
+"""
+        )
+    with col_r:
+        st.markdown(
+            """
+### 🎬 Hướng dẫn trải nghiệm nhanh
+- **Xem phim trực tiếp:** Chọn **`🎞️ Phim miễn phí (Xem ngay)`** ở thanh bên (gồm các phim kinh điển Public Domain như *Night of the Living Dead*, *Metropolis*, *Charade*, *The General*, *His Girl Friday*, *Nosferatu*) rồi bấm **`▶ Xem chi tiết`** để phát trọn bộ phim ngay trên web.
+- **Khám phá & Cá nhân hóa:** Bấm **`♡`** để lưu phim yêu thích, hệ thống tự động gợi ý danh sách tương tự theo ngữ nghĩa.
+- **Phân quyền tài khoản:** Khách xem tự do không cần đăng nhập; tài khoản **`admin / admin123`** mở thêm tab **`Thực nghiệm`** và **`Quản lý kho`**.
+"""
+        )
 
 
 def render_cinemate_showcase(
