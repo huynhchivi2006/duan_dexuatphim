@@ -10,7 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.loader import load_benchmarks, load_domain_data, load_domain_models
+from app.loader import get_domain_mtime, load_benchmarks, load_domain_data, load_domain_models
 from app.ui import (
     inject_cinemate_css,
     render_about_page,
@@ -47,8 +47,8 @@ if st.query_params.get("home") == "1":
 auth_user = st.session_state.get("auth_user")
 current_role = auth_user["role"] if auth_user else "guest"
 
-movies_df, _ = load_domain_data("movies")
-elec_items, _ = load_domain_data("electronics")
+movies_df, _ = load_domain_data("movies", _mtime=get_domain_mtime("movies"))
+elec_items, _ = load_domain_data("electronics", _mtime=get_domain_mtime("electronics"))
 movie_content, _ = load_domain_models("movies")
 elec_content, _ = load_domain_models("electronics")
 
@@ -224,7 +224,11 @@ if section == "Phim":
         if search_q.strip():
             filtered = filtered[filtered["title"].str.contains(search_q.strip(), case=False, na=False)]
         if sel_mcat != "Tất cả":
-            langs = filtered["original_language"] if "original_language" in filtered.columns else "en"
+            langs = (
+                filtered["original_language"].fillna("en")
+                if "original_language" in filtered.columns
+                else pd.Series("en", index=filtered.index)
+            )
             if sel_mcat == "🇻🇳 Phim Việt Nam":
                 filtered = filtered[langs == "vi"]
             elif sel_mcat == "🇰🇷 Phim Hàn Quốc":

@@ -22,7 +22,7 @@ def get_config() -> Dict[str, Any]:
 
 
 @st.cache_data
-def load_domain_data(domain: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def load_domain_data(domain: str, _mtime: float = 0.0) -> Tuple[pd.DataFrame, pd.DataFrame]:
     cfg = get_config()
     pdir = Path(cfg["resolved_paths"]["processed_dir"])
     if domain == "movies":
@@ -39,6 +39,14 @@ def load_domain_data(domain: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
         pd.read_parquet(pdir / "amazon_items_clean.parquet"),
         pd.read_parquet(pdir / "amazon_reviews_clean.parquet"),
     )
+
+
+def get_domain_mtime(domain: str) -> float:
+    cfg = get_config()
+    pdir = Path(cfg["resolved_paths"]["processed_dir"])
+    fname = "tmdb_movies_clean.parquet" if domain == "movies" else ("electronics_items_clean.parquet" if domain == "electronics" else "amazon_items_clean.parquet")
+    p = pdir / fname
+    return p.stat().st_mtime if p.exists() else 0.0
 
 
 @st.cache_resource
