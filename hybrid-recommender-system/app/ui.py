@@ -8,7 +8,7 @@ import streamlit as st
 from src.utils.auth import has_permission, save_user_favorites
 from src.utils.posters import get_posters_batch, make_fallback_poster_svg
 from src.utils.trailers import get_trailer_url, get_youtube_search_fallback
-from src.utils.translator import translate_overviews_batch
+from src.utils.translator import translate_overviews_batch, translate_titles_batch
 
 
 def inject_cinemate_css() -> None:
@@ -147,10 +147,11 @@ def _render_premiere_hero(
     vi_desc: str,
     key_prefix: str,
     on_select_movie: Callable[[str], None] | None,
+    vi_title: str = "",
 ) -> None:
     mid = int(row["movie_id"])
     title_raw = str(row["title"])
-    title_esc = html.escape(title_raw)
+    title_esc = html.escape(vi_title or title_raw)
     director_esc = html.escape(str(row.get("director") or "Đang cập nhật"))
     genre_esc = html.escape(str(row.get("genres_str") or row.get("primary_genre") or "Cinema"))
     year_esc = html.escape(str(row.get("release_year") or ""))
@@ -194,10 +195,11 @@ def _render_single_movie_card(
     key_prefix: str,
     idx: int,
     on_select_movie: Callable[[str], None] | None,
+    vi_title: str = "",
 ) -> None:
     mid = int(row["movie_id"])
     title_raw = str(row["title"])
-    title_esc = html.escape(title_raw)
+    title_esc = html.escape(vi_title or title_raw)
     director_esc = html.escape(str(row.get("director") or "Đang cập nhật"))
     genre_esc = html.escape(str(row.get("primary_genre") or "Cinema"))
     desc_esc = html.escape(str(vi_desc)[:88] + "...")
@@ -245,6 +247,7 @@ def render_movie_detail(
     title_raw = str(row["title"])
     poster_map = get_posters_batch([(mid, title_raw, str(row.get("release_year", "")), str(row.get("primary_genre", "")))])
     vi_map = translate_overviews_batch([(mid, str(row.get("overview", "")))])
+    vi_title = translate_titles_batch([(mid, title_raw)]).get(mid, title_raw)
 
     poster_url = poster_map.get(mid) or make_fallback_poster_svg(title_raw, row.get("release_year", ""), row.get("primary_genre", ""))
     vi_plot = vi_map.get(mid, str(row.get("overview", "")))
@@ -292,9 +295,14 @@ def render_movie_detail(
         detail_html = (
             f'<div style="background:linear-gradient(155deg,rgba(20,24,34,0.95),rgba(10,12,18,0.98));'
             f'border:1px solid rgba(212,175,55,0.28);border-radius:18px;padding:24px 28px;box-shadow:0 16px 40px rgba(0,0,0,0.5);">'
-            f'<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:2.1rem;font-weight:700;color:#ffffff;line-height:1.15;margin-bottom:10px;">'
-            f'{html.escape(title_raw)} <span style="color:#d4af37;font-size:1.25rem;font-weight:400;">({year})</span></div>'
-            f'<div style="margin-bottom:14px;">{genres_html}</div>'
+            f'<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:2.1rem;font-weight:700;color:#ffffff;line-height:1.15;margin-bottom:6px;">'
+            f'{html.escape(vi_title)} <span style="color:#d4af37;font-size:1.25rem;font-weight:400;">({year})</span></div>'
+            + (
+                f'<div style="font-size:0.85rem;color:#9ca3af;margin-bottom:10px;">Tên gốc: {html.escape(title_raw)}</div>'
+                if vi_title and vi_title != title_raw
+                else '<div style="margin-bottom:6px;"></div>'
+            )
+            + f'<div style="margin-bottom:14px;">{genres_html}</div>'
             f'<div style="font-size:0.95rem;color:#fef3c7;margin-bottom:14px;">'
             f'⭐ <strong>{vote:.1f}/10</strong> <span style="color:#9ca3af;font-size:0.85rem;">({votes:,} lượt đánh giá TMDB)</span></div>'
             f'<div style="font-size:0.92rem;color:#d1d5db;margin-bottom:8px;">'
@@ -362,6 +370,10 @@ def render_cinemate_showcase(
         (int(r["movie_id"]), str(r.get("overview", "")))
         for _, r in df.iterrows()
     ])
+    vi_title_map = translate_titles_batch([
+        (int(r["movie_id"]), str(r["title"]))
+        for _, r in df.iterrows()
+    ])
 
     rows = [r for _, r in df.iterrows()]
     idx_cursor = 0
@@ -370,7 +382,7 @@ def render_cinemate_showcase(
         r0 = rows[0]
         mid0 = int(r0["movie_id"])
         img0 = poster_map.get(mid0) or make_fallback_poster_svg(r0["title"], r0.get("release_year", ""), r0.get("primary_genre", ""))
-        _render_premiere_hero(r0, img0, vi_map.get(mid0, ""), key_prefix, on_select_movie)
+        _render_premiere_hero(r0, img0, vi_map.get(mid0, ""), key_prefix, on_select_movie, vi_title=vi_title_map.get(mid0, ""))
         idx_cursor = 1
 
     while idx_cursor < len(rows):
@@ -381,7 +393,7 @@ def render_cinemate_showcase(
             r = rows[idx_cursor]
             mid = int(r["movie_id"])
             img_url = poster_map.get(mid) or make_fallback_poster_svg(r["title"], r.get("release_year", ""), r.get("primary_genre", ""))
-            _render_single_movie_card(cols[c_i], r, img_url, vi_map.get(mid, ""), key_prefix, idx_cursor, on_select_movie)
+            _render_single_movie_card(cols[c_i], r, img_url, vi_map.get(mid, ""), key_prefix, idx_cursor, on_select_movie, vi_title=vi_title_map.get(mid, ""))
             idx_cursor += 1
 
 

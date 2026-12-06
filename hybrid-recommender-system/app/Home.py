@@ -20,6 +20,7 @@ from app.ui import (
     render_shop_grid,
 )
 from src.utils.auth import authenticate_user, get_user_favorites, has_permission, init_db, register_user
+from src.utils.translator import TITLE_CACHE_PATH, _load_cache as _load_vi_cache, translate_titles_batch
 from src.utils.catalog_manager import (
     add_movie,
     add_product,
@@ -236,13 +237,19 @@ if section == "Phim":
         detail_idx = int(movie_content.items_df[movie_content.items_df["title"] == detail_title].index[0])
         render_movie_detail(movies_df.iloc[detail_idx], on_back=_on_back_to_list)
         st.divider()
-        st.markdown(f"#### ✨ Phim tương tự **{detail_title}**")
+        detail_mid = int(movies_df.iloc[detail_idx]["movie_id"])
+        detail_vi_title = translate_titles_batch([(detail_mid, detail_title)]).get(detail_mid, detail_title)
+        st.markdown(f"#### ✨ Phim tương tự **{detail_vi_title}**")
         rec_idx, _ = movie_content.recommend_similar(detail_idx, method="Sentence Embeddings", top_k=4)
         render_cinemate_showcase(movies_df.iloc[rec_idx], key_prefix="cine_detail_sub", featured_first_row=False, on_select_movie=_on_pick_movie)
     else:
         filtered = movies_df.copy()
         if search_q.strip():
-            filtered = filtered[filtered["title"].str.contains(search_q.strip(), case=False, na=False)]
+            q_low = search_q.strip().lower()
+            vi_titles = _load_vi_cache(TITLE_CACHE_PATH)
+            mask_orig = filtered["title"].str.lower().str.contains(q_low, regex=False, na=False)
+            mask_vi = filtered["movie_id"].astype(str).map(lambda m: q_low in str(vi_titles.get(m, "")).lower())
+            filtered = filtered[mask_orig | mask_vi]
         if sel_country != "Tất cả":
             langs = (
                 filtered["original_language"].fillna("en")
