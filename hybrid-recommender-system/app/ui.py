@@ -16,9 +16,9 @@ def inject_cinemate_css() -> None:
         """
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
         <style>
-        html, body, [class*="css"] { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
+        html, body, [class*="css"] { font-family: 'Be Vietnam Pro', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
         .stApp {
             background:
                 radial-gradient(ellipse 70% 45% at 80% 0%, rgba(212, 175, 55, 0.12), transparent 60%),
@@ -32,7 +32,7 @@ def inject_cinemate_css() -> None:
         .block-container { padding-top: 3.0rem; padding-bottom: 2.5rem; max-width: 1420px; }
         .brand-lockup { display: flex; flex-direction: column; line-height: 1.05; }
         .brand-main {
-            font-family: 'Playfair Display', Georgia, serif;
+            font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
             font-size: 1.65rem; font-weight: 700; letter-spacing: 0.14em;
             background: linear-gradient(90deg, #fef3c7 0%, #d4af37 55%, #b48a28 100%);
             -webkit-background-clip: text; -webkit-text-fill-color: transparent;
@@ -57,7 +57,7 @@ def inject_cinemate_css() -> None:
             border: 1px solid rgba(212, 175, 55, 0.55); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75); flex-shrink: 0;
         }
         .premiere-kicker { font-size: 0.70rem; font-weight: 700; letter-spacing: 0.24em; color: #d4af37; text-transform: uppercase; margin-bottom: 8px; }
-        .premiere-title { font-family: 'Playfair Display', Georgia, serif; font-size: 2.25rem; font-weight: 700; color: #ffffff; line-height: 1.12; margin-bottom: 10px; }
+        .premiere-title { font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif; font-size: 2.25rem; font-weight: 700; color: #ffffff; line-height: 1.12; margin-bottom: 10px; }
         .premiere-meta { font-size: 0.86rem; color: #e5e7eb; margin-bottom: 12px; }
         .premiere-meta span { color: #f5d061; font-weight: 600; }
         .premiere-desc { font-size: 0.92rem; color: #d1d5db; line-height: 1.62; max-width: 680px; }
@@ -83,7 +83,7 @@ def inject_cinemate_css() -> None:
             letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid rgba(212, 175, 55, 0.25);
         }
         .cine-body { padding: 10px 14px 12px 14px; }
-        .cine-title { font-family: 'Playfair Display', Georgia, serif; font-size: 1.05rem; font-weight: 700; color: #ffffff; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cine-title { font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif; font-size: 1.05rem; font-weight: 700; color: #ffffff; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .cine-dir { font-size: 0.75rem; color: #9ca3af; margin-bottom: 6px; }
         .cine-dir span { color: #e5c158; font-weight: 600; }
         .cine-desc { font-size: 0.77rem; color: #cbd5e1; line-height: 1.45; height: 2.9em; overflow: hidden; }
@@ -295,7 +295,7 @@ def render_movie_detail(
         detail_html = (
             f'<div style="background:linear-gradient(155deg,rgba(20,24,34,0.95),rgba(10,12,18,0.98));'
             f'border:1px solid rgba(212,175,55,0.28);border-radius:18px;padding:24px 28px;box-shadow:0 16px 40px rgba(0,0,0,0.5);">'
-            f'<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:2.1rem;font-weight:700;color:#ffffff;line-height:1.15;margin-bottom:6px;">'
+            f'<div style="font-family:\'Be Vietnam Pro\',\'Segoe UI\',sans-serif;font-size:2.1rem;font-weight:700;color:#ffffff;line-height:1.15;margin-bottom:6px;">'
             f'{html.escape(vi_title)} <span style="color:#d4af37;font-size:1.25rem;font-weight:400;">({year})</span></div>'
             + (
                 f'<div style="font-size:0.85rem;color:#9ca3af;margin-bottom:10px;">Tên gốc: {html.escape(title_raw)}</div>'
@@ -335,7 +335,7 @@ def render_about_page(movies_count: int = 0, products_count: int = 0) -> None:
         'box-shadow:0 14px 38px rgba(0,0,0,0.48);text-align:center;">'
         '<div style="font-size:0.70rem;letter-spacing:0.26em;color:#d4af37;text-transform:uppercase;font-weight:700;margin-bottom:8px;">'
         '&#10022; TRẢI NGHIỆM ĐIỆN ẢNH &amp; CÔNG NGHỆ CÁ NHÂN HÓA &#10022;</div>'
-        '<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.85rem;font-weight:700;'
+        '<div style="font-family:\'Be Vietnam Pro\',\'Segoe UI\',sans-serif;font-size:1.85rem;font-weight:700;'
         'background:linear-gradient(90deg,#fef3c7 0%,#f5d061 50%,#d4af37 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;'
         'margin-bottom:10px;">CINEMATE &amp; SMART SHOP</div>'
         '<div style="font-size:0.95rem;color:#e5e7eb;line-height:1.72;max-width:780px;margin:0 auto;">'
@@ -515,7 +515,7 @@ def render_product_detail(row: pd.Series, on_back: Callable[[], None]) -> None:
             f'border:1px solid rgba(212,175,55,0.28);border-radius:18px;padding:24px 28px;">'
             f'<div style="font-size:0.75rem;letter-spacing:0.16em;text-transform:uppercase;color:#d4af37;font-weight:700;margin-bottom:6px;">'
             f'{html.escape(brand)} &bull; {html.escape(cats)}</div>'
-            f'<div style="font-family:\'Playfair Display\',Georgia,serif;font-size:1.75rem;font-weight:700;color:#ffffff;line-height:1.2;margin-bottom:12px;">'
+            f'<div style="font-family:\'Be Vietnam Pro\',\'Segoe UI\',sans-serif;font-size:1.75rem;font-weight:700;color:#ffffff;line-height:1.2;margin-bottom:12px;">'
             f'{html.escape(title_raw)}</div>'
             f'<div style="display:flex;gap:22px;align-items:center;margin-bottom:14px;">'
             f'<span style="font-size:1.35rem;font-weight:700;color:#f5d061;">{html.escape(price_txt)}</span>'

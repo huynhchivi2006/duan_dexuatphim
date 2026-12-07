@@ -43,7 +43,7 @@ def make_fallback_poster_svg(title: str, year: str = "", genre: str = "") -> str
         f'<rect width="400" height="600" rx="12" fill="url(#g)"/>'
         f'<rect x="14" y="14" width="372" height="572" rx="8" fill="none" stroke="#d4af37" stroke-opacity="0.35"/>'
         f'<text x="200" y="75" text-anchor="middle" fill="#d4af37" font-family="sans-serif" font-size="13" letter-spacing="2">{safe_genre.upper()}</text>'
-        f'<text x="200" y="290" text-anchor="middle" fill="#f9fafb" font-family="Georgia, serif" font-size="22" font-weight="700">{safe_title}</text>'
+        f'<text x="200" y="290" text-anchor="middle" fill="#f9fafb" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">{safe_title}</text>'
         f'<text x="200" y="335" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="15">{safe_year}</text>'
         f'</svg>'
     )
