@@ -50,10 +50,44 @@ def make_fallback_poster_svg(title: str, year: str = "", genre: str = "") -> str
     return "data:image/svg+xml;utf8," + quote(svg)
 
 
+BAD_URL_SUBSTRINGS = (
+    "flag_of_", "clapperboard", ".svg", "press_conference", ".webm", "lyhung",
+    "ng%c3%b4_thanh_v%c3%a2n", "do%c3%a3n_qu%e1%bb%91c", "thu_qu%e1%bb%b3nh",
+    "son_tung", "l%c3%aa_h%e1%ba%a1_anh", "miu_l%c3%aa", "l%e1%bb%87_quy%c3%aan",
+    "lan_ng%e1%bb%8dc", "haniff_closing", "zoneintrest", "official_trailer",
+    "gage_skidmore", "comic_con", "red_carpet", "tiff.jpg", "nycc_",
+)
+
+
+def _is_valid_poster_url(url: str) -> bool:
+    low = str(url or "").lower()
+    if not low.startswith("http"):
+        return False
+    if any(b in low for b in BAD_URL_SUBSTRINGS):
+        return False
+    # Wikimedia Commons almost exclusively hosts actor portraits / event photos / objects;
+    # real theatrical posters live on /wikipedia/en/ or /wikipedia/vi/ unless filename explicitly says 'poster'.
+    if "/wikipedia/commons/" in low or "/commons/thumb/" in low:
+        fname = low.split("?")[0].rsplit("/", 1)[-1]
+        if "poster" not in fname:
+            return False
+    return True
+
+
+def _is_film_page(title: str, extract: str) -> bool:
+    t_low = (title or "").lower()
+    if any(tag in t_low for tag in ("(film)", " film)", "(phim)", " phim)")):
+        return True
+    e_low = (extract or "").lower()[:260]
+    person_kws = ("actor", "actress", "singer", "diễn viên", "ca sĩ", "nhạc sĩ", "politician", "footballer")
+    if any(pk in e_low for pk in person_kws) and ("is a " in e_low or "was a " in e_low or "là một " in e_low):
+        return False
+    return any(fk in e_low for fk in ("film", "movie", "phim", "anime", "directed by", "đạo diễn"))
+
+
 def _batch_wiki_pageimages(titles_list: List[str], host: str = "en.wikipedia.org") -> Dict[str, str]:
-    """Fetch portrait/poster thumbnails for up to 40 Wikipedia titles in ONE HTTP request."""
+    """Fetch verified film poster thumbnails for up to 40 Wikipedia titles in ONE HTTP request."""
     found: Dict[str, str] = {}
-    bad_img = ("flag_of_", "clapperboard", ".svg", "press_conference", ".webm.jpg", "lyhung")
     if not titles_list:
         return found
     for i in range(0, len(titles_list), 40):
@@ -63,7 +97,10 @@ def _batch_wiki_pageimages(titles_list: List[str], host: str = "en.wikipedia.org
                 f"https://{host}/w/api.php",
                 params={
                     "action": "query",
-                    "prop": "pageimages",
+                    "prop": "pageimages|extracts",
+                    "exintro": 1,
+                    "explaintext": 1,
+                    "exchars": 220,
                     "piprop": "thumbnail",
                     "pithumbsize": 500,
                     "pilicense": "any",
@@ -81,13 +118,15 @@ def _batch_wiki_pageimages(titles_list: List[str], host: str = "en.wikipedia.org
             redir_map = {r["to"]: norm_map.get(r["from"], r["from"]) for r in data.get("redirects", [])}
             for page in data.get("pages", {}).values():
                 tinfo = page.get("thumbnail") or {}
-                thumb = tinfo.get("source", "")
+                thumb = (tinfo.get("source") or "").split("?")[0]
                 w, h = int(tinfo.get("width", 0)), int(tinfo.get("height", 0))
-                if not thumb or any(b in thumb.lower() for b in bad_img):
+                if not _is_valid_poster_url(thumb):
                     continue
                 if w > 0 and h > 0 and w > h * 1.15:
                     continue
                 ptitle = page.get("title", "")
+                if not _is_film_page(ptitle, page.get("extract") or ""):
+                    continue
                 orig = redir_map.get(ptitle, norm_map.get(ptitle, ptitle))
                 found[orig] = thumb
                 found[ptitle] = thumb
@@ -97,9 +136,7 @@ def _batch_wiki_pageimages(titles_list: List[str], host: str = "en.wikipedia.org
 
 
 def _search_single_wiki_poster(title: str, year: str) -> str | None:
-    """Gentle exact-film-only search fallback (rejects actor biographies, landscape frames, flags, and SVGs)."""
-    bad_img = ("flag_of_", "clapperboard", ".svg", "press_conference", ".webm.jpg", "lyhung")
-    person_kws = ("actor", "actress", "singer", "diễn viên", "ca sĩ", "nhạc sĩ", "politician")
+    """Gentle exact-film-only search fallback (rejects actor biographies, Commons photos, flags, and SVGs)."""
     for host, q in [
         ("en.wikipedia.org", f"{title} ({year} film)" if year.isdigit() else f"{title} (film)"),
         ("vi.wikipedia.org", f"{title} (phim)"),
@@ -113,6 +150,7 @@ def _search_single_wiki_poster(title: str, year: str) -> str | None:
                     "prop": "pageimages|extracts",
                     "exintro": 1,
                     "explaintext": 1,
+                    "exchars": 220,
                     "piprop": "thumbnail",
                     "pithumbsize": 500,
                     "pilicense": "any",
@@ -126,34 +164,18 @@ def _search_single_wiki_poster(title: str, year: str) -> str | None:
             if resp.status_code != 200:
                 continue
             for page in resp.json().get("query", {}).get("pages", {}).values():
-                extract = (page.get("extract") or "").lower()[:250]
                 tinfo = page.get("thumbnail") or {}
-                thumb = tinfo.get("source", "")
+                thumb = (tinfo.get("source") or "").split("?")[0]
                 w, h = int(tinfo.get("width", 0)), int(tinfo.get("height", 0))
-                if not thumb or any(b in thumb.lower() for b in bad_img):
+                if not _is_valid_poster_url(thumb):
                     continue
                 if w > 0 and h > 0 and w > h * 1.15:
                     continue
-                if any(pk in extract for pk in person_kws) and "is a " in extract:
-                    continue
-                if any(fk in extract for fk in ("film", "movie", "phim", "anime")):
+                if _is_film_page(page.get("title", ""), page.get("extract") or ""):
                     return thumb
         except Exception:
             continue
     return None
-
-
-BAD_URL_SUBSTRINGS = (
-    "flag_of_", "clapperboard", ".svg", "press_conference", ".webm", "lyhung",
-    "ng%c3%b4_thanh_v%c3%a2n", "do%c3%a3n_qu%e1%bb%91c", "thu_qu%e1%bb%b3nh",
-    "son_tung", "l%c3%aa_h%e1%ba%a1_anh", "miu_l%c3%aa", "l%e1%bb%87_quy%c3%aan",
-    "lan_ng%e1%bb%8dc", "haniff_closing", "zoneintrest", "official_trailer",
-)
-
-
-def _is_valid_poster_url(url: str) -> bool:
-    low = str(url or "").lower()
-    return low.startswith("http") and not any(b in low for b in BAD_URL_SUBSTRINGS)
 
 
 def get_posters_batch(movies: Iterable[Tuple[int, str, str, str]]) -> Dict[int, str]:
